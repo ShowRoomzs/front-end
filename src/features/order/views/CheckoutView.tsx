@@ -17,6 +17,8 @@ import { toast } from "@/common/providers/ToastProvider";
 import { useCommonNavigation } from "@/common/router";
 import { COMMON_ROUTES } from "@/common/router/routes";
 import { CommonStackParamList } from "@/common/router/types";
+import { useUserStore } from "@/common/stores/useUserStore";
+import { isMinorOrUnknown } from "@/common/utils/age";
 import { successHaptic, warningHaptic } from "@/common/utils/haptics";
 import {
   AmountRow,
@@ -60,7 +62,11 @@ import {
  * 주문서를 다시 받는다.
  *
  * 주문은 「결제하기」를 누른 순간에만 만든다 — 만들어지면 재고가 30분 잡힌다.
+ *
+ * 만 19세 미만 회원에게는 결제 동의 바로 위, 접히지 않는 하단 고정 영역에 법정대리인 취소권을 고지한다
+ * (소비자 약관 제8조④ · 2026-11-29 수정 요청 #5). 생년월일이 없어 성년을 확인할 수 없으면 함께 보인다.
  */
+const MINOR_PURCHASE_NOTICE = "법정대리인 동의 없이 구매한 경우 본인 또는 법정대리인이 취소할 수 있습니다";
 const MEMO_SHEET_ID = "checkout-memo";
 const MEMO_CUSTOM = "직접 입력";
 const MEMO_MAX_LENGTH = 50;
@@ -83,6 +89,7 @@ export default function CheckoutView() {
   const [customMemo, setCustomMemo] = useState("");
   const [selection, setSelection] = useState<Partial<PaymentSelection>>({});
   const [isAgreed, setIsAgreed] = useState(false);
+  const showsMinorNotice = isMinorOrUnknown(useUserStore(state => state.user?.birthday));
 
   const address = checkout?.deliveryAddress ?? null;
   const hasAddress = !!address;
@@ -581,26 +588,36 @@ export default function CheckoutView() {
           loading={payment.isBusy}
           onPress={handlePressPay}
           top={
-            <TouchableOpacity
-              onPress={() => hasAddress && setIsAgreed(prev => !prev)}
-              activeOpacity={0.55}
-              disabled={!hasAddress}
-              className="flex-row items-start"
-              style={{ gap: 10, paddingTop: 2, paddingBottom: 12 }}
-            >
-              <View style={{ marginTop: 1 }}>
-                <RoundCheck isChecked={isAgreed} disabled={!hasAddress} />
-              </View>
-              <Typography style={{ fontSize: 12.5, lineHeight: 20 }} className="min-w-0 flex-1 text-ink76">
+            <>
+              {showsMinorNotice && (
                 <Typography
-                  style={{ fontSize: 12.5, fontWeight: "600", lineHeight: 20 }}
-                  className="text-roseText"
+                  style={{ fontSize: 12, lineHeight: 18, paddingBottom: 10 }}
+                  className="text-gray45"
                 >
-                  [필수]
-                </Typography>{" "}
-                주문 내용을 확인했으며 결제에 동의합니다
-              </Typography>
-            </TouchableOpacity>
+                  {MINOR_PURCHASE_NOTICE}
+                </Typography>
+              )}
+              <TouchableOpacity
+                onPress={() => hasAddress && setIsAgreed(prev => !prev)}
+                activeOpacity={0.55}
+                disabled={!hasAddress}
+                className="flex-row items-start"
+                style={{ gap: 10, paddingTop: 2, paddingBottom: 12 }}
+              >
+                <View style={{ marginTop: 1 }}>
+                  <RoundCheck isChecked={isAgreed} disabled={!hasAddress} />
+                </View>
+                <Typography style={{ fontSize: 12.5, lineHeight: 20 }} className="min-w-0 flex-1 text-ink76">
+                  <Typography
+                    style={{ fontSize: 12.5, fontWeight: "600", lineHeight: 20 }}
+                    className="text-roseText"
+                  >
+                    [필수]
+                  </Typography>{" "}
+                  주문 내용을 확인했으며 결제에 동의합니다
+                </Typography>
+              </TouchableOpacity>
+            </>
           }
         />
 

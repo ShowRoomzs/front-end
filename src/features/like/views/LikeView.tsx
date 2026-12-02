@@ -113,7 +113,6 @@ export default function LikeView() {
     ({ item }: ListRenderItemInfo<FeedItem>) => (
       <PostCard
         item={item}
-        leadProductOnly
         onPressPost={handlePressPost}
         onPressShowroom={handlePressShowroom}
         onPressFollow={handlePressFollow}

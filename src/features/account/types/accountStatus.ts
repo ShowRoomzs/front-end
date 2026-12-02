@@ -16,11 +16,14 @@ export interface SuspensionTerm {
   autoReleaseAt: string | null;
   /** 정지 기간(일) — 시작일 · 종료일 포함 */
   periodDays: number | null;
-  /** 이의 신청 기한 — 통지 + N영업일 23:59:59(기한 뒤에도 접수한다) */
+  /**
+   * 이의 신청 기한 — 서버는 아직 통지 + N영업일 23:59:59(기한 뒤에도 접수한다). 약관은 「통지받은 날부터 7일」로
+   * 바뀌어(2026-11-29) 화면은 이 값을 쓰지 않고 정지 시각에서 센다(constants/suspension formatAppealDeadline)
+   */
   appealDeadlineAt: string | null;
   /** 소명 검토 N영업일 — 미정이면 null */
   appealReviewBusinessDays: number | null;
-  /** 이의 신청 기한 영업일 수 — 「통지 후 N영업일 이상」(백엔드 58 6-1) */
+  /** 이의 신청 기한 영업일 수(백엔드 58 6-1) — 약관이 7일로 바뀌어 화면은 쓰지 않는다 */
   appealBusinessDays?: number;
 }
 

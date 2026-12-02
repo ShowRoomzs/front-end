@@ -6,7 +6,8 @@ import Typography from "@/common/components/Typography/Typography";
 import {
   SUSPENSION_CAN,
   SUSPENSION_CANNOT,
-  formatShortDate,
+  SUSPENSION_APPEAL_DAYS,
+  formatAppealDeadline,
   formatSuspendedAt,
   toKstDateKey,
 } from "@/features/account/constants/suspension";
@@ -46,7 +47,8 @@ export default function SuspensionNoticeSheet(props: SuspensionNoticeSheetProps)
     },
   ].filter(row => !!row.value);
 
-  const deadline = formatShortDate(term?.appealDeadlineAt ?? null);
+  // 서버 appealDeadlineAt은 옛 3영업일 기준이라 쓰지 않는다 — formatAppealDeadline 주석
+  const deadline = formatAppealDeadline(suspension.suspendedAt);
 
   return (
     <BottomSheetView style={{ paddingBottom: Math.max(bottom, MIN_BOTTOM_PADDING), paddingTop: 4 }}>
@@ -106,7 +108,7 @@ export default function SuspensionNoticeSheet(props: SuspensionNoticeSheetProps)
       </View>
 
       <Typography style={{ fontSize: 12, lineHeight: 19.8 }} className="px-20 pt-12 text-gray45">
-        {`이의 신청 기한: 통지 후 ${term?.appealBusinessDays ?? 3}영업일 이상${deadline ? `(${deadline}까지)` : ""} · 1:1 문의로 알려주세요. 확인 후 답변드려요.`}
+        {`이의 신청 기한: 통지받은 날부터 ${SUSPENSION_APPEAL_DAYS}일${deadline ? `(${deadline}까지)` : ""} · 1:1 문의로 알려주세요. 확인 후 답변드려요.`}
       </Typography>
 
       <View className="flex-row px-20" style={{ paddingTop: 18, gap: 8 }}>

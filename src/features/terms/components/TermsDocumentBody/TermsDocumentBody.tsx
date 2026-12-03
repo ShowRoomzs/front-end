@@ -5,8 +5,10 @@ import InfoBanner from "@/common/components/InfoBanner/InfoBanner";
 import Skeleton from "@/common/components/Skeleton/Skeleton";
 import Typography from "@/common/components/Typography/Typography";
 import TermsBodySkeleton from "@/features/terms/components/TermsBodySkeleton/TermsBodySkeleton";
+import TermsHtmlBody from "@/features/terms/components/TermsHtmlBody/TermsHtmlBody";
 import { pickConsumerDocument, useGetTermsDetail, useGetTermsList } from "@/features/terms/hooks/useGetTerms";
 import { TermsType } from "@/features/terms/types/terms";
+import { isTermsHtml } from "@/features/terms/utils/termsHtml";
 
 /**
  * 약관·정책 원문 본문 (C18).
@@ -17,6 +19,11 @@ import { TermsType } from "@/features/terms/types/terms";
  *
  * 조회는 react-query가 같은 키로 묶어 주므로, 부르는 쪽이 제목을 위해 목록을 한 번 더 봐도
  * 요청이 늘지 않는다.
+ *
+ * 원문은 평문과 HTML 두 가지다(수정 요청 2026-12-03 D-4). 개인정보 처리방침의 표를 살리려고
+ * HTML로 넘어가는 중이라, 서버가 바뀌기 전의 평문도 그대로 그려야 한다 — HTML이면
+ * TermsHtmlBody, 아니면 아래의 조 나누기. 가입 동의(로그인 · 가입 모달) · 마이 · 쇼룸 하단
+ * 고지가 모두 이 본문을 쓰므로 여기 한 곳만 바꾸면 된다.
  */
 interface TermsDocumentBodyProps {
   termsType: TermsType;
@@ -54,14 +61,22 @@ export default function TermsDocumentBody(props: TermsDocumentBodyProps) {
 
   const isLoading = isListLoading || isDetailLoading;
 
-  /** 원문은 빈 줄로 조를 나눈 평문이다 — 문단마다 간격을 줘야 조문이 읽힌다 */
+  /**
+   * 서버에는 아직 형식 필드가 없어 내용으로 판단한다. 서버가 TEXT/HTML 같은 형식 필드를
+   * 내려 주면 그 값을 먼저 보고, 이 추정은 필드가 없을 때만 쓴다.
+   */
+  const isHtml = isTermsHtml(document?.content ?? "");
+
+  /** 평문 원문은 빈 줄로 조를 나눈다 — 문단마다 간격을 줘야 조문이 읽힌다 */
   const paragraphs = useMemo(
     () =>
-      (document?.content ?? "")
-        .split(/\n{2,}/)
-        .filter(block => block.trim().length > 0)
-        .map(splitArticle),
-    [document?.content]
+      isHtml
+        ? []
+        : (document?.content ?? "")
+            .split(/\n{2,}/)
+            .filter(block => block.trim().length > 0)
+            .map(splitArticle),
+    [document?.content, isHtml]
   );
 
   if (isLoading) {
@@ -100,6 +115,7 @@ export default function TermsDocumentBody(props: TermsDocumentBodyProps) {
       </View>
 
       <View style={{ paddingHorizontal: 20, paddingTop: 20, paddingBottom: 40 }}>
+        {isHtml && <TermsHtmlBody html={document.content} />}
         {paragraphs.map((paragraph, ix) => (
           <View key={`terms-${ix}`} style={{ marginBottom: 20 }}>
             {!!paragraph.heading && (

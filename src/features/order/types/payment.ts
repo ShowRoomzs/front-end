@@ -69,6 +69,11 @@ export interface PaymentWindow {
   payMethod: PaymentMethod;
   cardCompany: string | null;
   easyPayProvider: string | null;
+  /**
+   * 카드 고정 할부 개월 — 1이면 일시불만(할부 선택 불가 · KG이니시스 카드사 심사 중 · BE 5d6789ec). null이면 구매자 선택.
+   * SDK에는 `card.installment.monthOption.fixedMonth`로 넣는다(`toPortOneMethodOption`). 옛 서버는 필드가 없다
+   */
+  cardInstallmentFixedMonth?: number | null;
   customer: {
     fullName: string;
     phoneNumber: string;

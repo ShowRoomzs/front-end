@@ -58,24 +58,10 @@ export function toKstDateKey(value: string) {
 }
 
 /**
- * 이의 신청 기한 — 소비자 약관 제32조① 「통지받은 날부터 7일」(2026-11-29 변호사 검토본).
- *
- * 서버 `term.appealDeadlineAt`은 아직 옛 규칙(통지 + 3영업일, e316f423)으로 계산돼 그대로 쓰면 약관보다 이른 날짜가
- * 나간다. 그래서 정지 시각(= 앱 · 푸시 통지 시각)에서 앱이 직접 센다. 첫날은 세지 않는다(민법 제157조) —
- * 10-10 통지면 10-17까지. 서버가 7일 규칙으로 바뀌면 서버 값으로 되돌린다(백엔드 요청 2026-11-29 #1).
+ * 이의 신청 기한 일수 — 소비자 약관 제32조① 「통지받은 날부터 7일」. 기한 날짜는 서버 `term.appealDeadlineAt`
+ * (통지일 + 7일 · BE 5d6789ec)을 쓰고, 일수도 서버 `term.appealDays`가 있으면 그 값을 쓴다 — 이 값은 응답에 없을 때만
  */
 export const SUSPENSION_APPEAL_DAYS = 7;
-
-/** 정지(통지) 시각 → 이의 신청 기한 「10.17(토)」. 정지 시각이 없으면 null */
-export function formatAppealDeadline(suspendedAt: string | null) {
-  if (!suspendedAt) {
-    return null;
-  }
-  const [year, month, day] = toKstDateKey(suspendedAt).split("-").map(Number);
-  const deadline = new Date(Date.UTC(year, month - 1, day + SUSPENSION_APPEAL_DAYS));
-
-  return formatShortDate(deadline.toISOString().slice(0, 10));
-}
 
 /** 서버 시각 → 「10.14(수)」(한국 날짜) */
 export function formatShortDate(value: string | null) {

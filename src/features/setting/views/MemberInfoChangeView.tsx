@@ -12,6 +12,7 @@ import { toast, useToastAnchor } from "@/common/providers/ToastProvider";
 import { useSettingsNavigation } from "@/common/router";
 import PortOneIdentityModal from "@/features/auth/components/PortOneIdentityModal/PortOneIdentityModal";
 import { useIdentityVerification } from "@/features/auth/hooks/useIdentityVerification";
+import { identityFailureCopy } from "@/features/auth/services/identityVerificationService";
 import { MemberInfoSkeleton } from "@/features/setting/components/SettingSkeletons/SettingSkeletons";
 import { useGetAccountInfo, useReverifyIdentityMutation } from "@/features/setting/hooks/useAccountInfo";
 
@@ -51,7 +52,8 @@ export default function MemberInfoChangeView() {
       const result = await verify();
 
       if (result.status !== "SUCCESS") {
-        toast.show("본인인증에 실패했어요. 잠시 후 다시 시도해 주세요");
+        // 창 닫힘 · 인증사 실패 · 명의 중복 · 통신 실패를 사유별 문구로(가입 1e와 같은 표)
+        toast.show(identityFailureCopy(result.status === "FAILED" ? result.reason : "UNDER_MIN_AGE").toast);
         return;
       }
       await reverify(true);

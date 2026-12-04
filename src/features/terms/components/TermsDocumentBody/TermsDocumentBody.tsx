@@ -62,10 +62,12 @@ export default function TermsDocumentBody(props: TermsDocumentBodyProps) {
   const isLoading = isListLoading || isDetailLoading;
 
   /**
-   * 서버에는 아직 형식 필드가 없어 내용으로 판단한다. 서버가 TEXT/HTML 같은 형식 필드를
-   * 내려 주면 그 값을 먼저 보고, 이 추정은 필드가 없을 때만 쓴다.
+   * 서버 `contentFormat`(TEXT/HTML · BE bbdaec6a)을 먼저 본다 — TEXT면 꺾쇠가 있어도 글자 그대로 그린다.
+   * 필드가 없는 옛 응답만 내용으로 추정한다.
    */
-  const isHtml = isTermsHtml(document?.content ?? "");
+  const isHtml = document?.contentFormat
+    ? document.contentFormat === "HTML"
+    : isTermsHtml(document?.content ?? "");
 
   /** 평문 원문은 빈 줄로 조를 나눈다 — 문단마다 간격을 줘야 조문이 읽힌다 */
   const paragraphs = useMemo(

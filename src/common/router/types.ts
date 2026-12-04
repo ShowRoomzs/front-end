@@ -37,6 +37,8 @@ export type AuthStackParamList = {
   [AUTH_ROUTES.VERIFY_FAILED]: {
     registerToken: string;
     onSuccessLogin?: () => void;
+    /** 서버 실패 코드 — 명의 중복 · 가입 시간 만료만 문구 · 버튼이 달라진다(identityFailureCopy) */
+    reason?: string;
   };
   [AUTH_ROUTES.SIGN_UP]: {
     registerToken: string;

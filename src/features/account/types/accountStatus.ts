@@ -17,14 +17,20 @@ export interface SuspensionTerm {
   /** 정지 기간(일) — 시작일 · 종료일 포함 */
   periodDays: number | null;
   /**
-   * 이의 신청 기한 — 서버는 아직 통지 + N영업일 23:59:59(기한 뒤에도 접수한다). 약관은 「통지받은 날부터 7일」로
-   * 바뀌어(2026-11-29) 화면은 이 값을 쓰지 않고 정지 시각에서 센다(constants/suspension formatAppealDeadline)
+   * 이의 신청 기한 — 소비자는 통지일(한국 날짜) + 7일 23:59:59(소비자 약관 제32조① · BE 5d6789ec). 기한 뒤에도 접수한다.
+   * 2026-12 이전 정지는 서버에 옛 규칙(통지 + 3영업일)으로 저장돼 있어 그 값이 그대로 온다
    */
   appealDeadlineAt: string | null;
   /** 소명 검토 N영업일 — 미정이면 null */
   appealReviewBusinessDays: number | null;
-  /** 이의 신청 기한 영업일 수(백엔드 58 6-1) — 약관이 7일로 바뀌어 화면은 쓰지 않는다 */
-  appealBusinessDays?: number;
+  /** 이의 신청 기한 영업일 수 — 브랜드 · 인플루언서용. 소비자는 달력일이라 null(`appealDays`를 쓴다) */
+  appealBusinessDays?: number | null;
+  /** 이의 신청 기한 일수 — 소비자 7(달력일) */
+  appealDays?: number;
+  /** 소비자 CALENDAR_DAY · 브랜드 · 인플루언서 BUSINESS_DAY */
+  appealDayUnit?: "CALENDAR_DAY" | "BUSINESS_DAY";
+  /** 서버 문구 「통지 후 7일」 — 화면은 약관 표현 「통지받은 날부터 N일」로 쓴다 */
+  appealPeriodLabel?: string;
 }
 
 export interface Suspension {

@@ -2,6 +2,7 @@ import * as PortOne from "@portone/browser-sdk/v2";
 import { useEffect, useRef } from "react";
 
 import { PaymentWindow, PortOneClientResult } from "@/features/order/types/payment";
+import { toPortOneMethodOption } from "@/features/order/utils/portOneMethodOption";
 import { getPaymentRedirectUrl } from "@/features/order/web/paymentRedirect";
 
 /**
@@ -21,7 +22,10 @@ interface PortOnePaymentModalProps {
   onClose: (paymentId: string) => void;
 }
 
-/** 서버의 평평한 `payment` 블록 → 브라우저 SDK 요청(앱 `toPortOneRequest`와 같은 옮김 + 리디렉션 주소) */
+/**
+ * 서버의 평평한 `payment` 블록 → 브라우저 SDK 요청(앱 `toPortOneRequest`와 같은 옮김 + 리디렉션 주소).
+ * 카드사 · 할부 고정(일시불만 · cardInstallmentFixedMonth) · 간편결제는 앱과 같은 `toPortOneMethodOption`
+ */
 function toBrowserRequest(payment: PaymentWindow) {
   return {
     storeId: payment.storeId,
@@ -31,12 +35,7 @@ function toBrowserRequest(payment: PaymentWindow) {
     totalAmount: payment.totalAmount,
     currency: payment.currency,
     payMethod: payment.payMethod,
-    ...(payment.payMethod === "CARD" && payment.cardCompany
-      ? { card: { cardCompany: payment.cardCompany } }
-      : {}),
-    ...(payment.payMethod === "EASY_PAY" && payment.easyPayProvider
-      ? { easyPay: { easyPayProvider: payment.easyPayProvider } }
-      : {}),
+    ...toPortOneMethodOption(payment),
     customer: {
       fullName: payment.customer.fullName,
       phoneNumber: payment.customer.phoneNumber,

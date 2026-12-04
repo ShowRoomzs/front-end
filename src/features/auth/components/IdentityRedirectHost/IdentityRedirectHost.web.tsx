@@ -12,6 +12,7 @@ import {
 } from "@/common/router/routes";
 import {
   completeIdentityVerification,
+  identityFailureCopy,
   IdentityVerificationResult,
   IdentityVerificationSdkResult,
 } from "@/features/auth/services/identityVerificationService";
@@ -55,7 +56,7 @@ function continueSignup(result: IdentityVerificationResult, registerToken: strin
       ? { screen: AUTH_ROUTES.AGE_RESTRICTED }
       : {
           screen: result.status === "FAILED" ? AUTH_ROUTES.VERIFY_FAILED : AUTH_ROUTES.SIGN_UP,
-          params: { registerToken },
+          params: { registerToken, ...(result.status === "FAILED" ? { reason: result.reason } : {}) },
         };
 
   // 인증 스택은 `{ params: { onSuccessLogin } }`로 여는 타입이라 하위 화면 지정은 타입 밖에서 넘긴다(linking.ts와 같은 사정)
@@ -74,7 +75,8 @@ async function continueReverify(result: IdentityVerificationResult) {
       toast.show("본인인증에 실패했어요. 잠시 후 다시 시도해 주세요");
     }
   } else {
-    toast.show("본인인증에 실패했어요. 잠시 후 다시 시도해 주세요");
+    // 앱 MemberInfoChangeView와 같은 사유별 문구
+    toast.show(identityFailureCopy(result.status === "FAILED" ? result.reason : "UNDER_MIN_AGE").toast);
   }
   void navigateWhenReady(() =>
     navigationRef.navigate(ROOT_ROUTES.HOME, {

@@ -49,10 +49,10 @@ export type TermsBlock =
   | { type: "table"; table: TermsTable };
 
 /**
- * 원문이 HTML인지.
+ * 원문이 HTML인지 — 내용으로 추정한다.
  *
- * 지금 서버(TermsDocumentDetail)에는 형식 필드가 없어 내용으로 판단한다. 서버가 나중에
- * TEXT/HTML 같은 형식 필드를 내려 주면 그 값을 우선하고 이 추정은 대체 경로로만 남긴다.
+ * 서버는 `contentFormat`(TEXT/HTML · BE bbdaec6a)을 내려 준다. 그 값이 우선이고(`TermsDocumentBody`),
+ * 이 추정은 필드가 없는 옛 응답에서만 쓴다.
  * 「<」로 시작하고 허용 블록 태그가 하나라도 있어야 HTML로 본다 — 「<개정 2026. 1. 1.>」처럼
  * 꺾쇠로 시작하는 평문 약관이 잘못 HTML로 넘어가지 않게.
  */

@@ -15,11 +15,13 @@ export interface PolicyValues {
   settlementPayoutBusinessDays: number;
   adjustmentDeadlineBusinessDays: number;
   fixedFeePaymentBusinessDays: number | null;
-  /** 정지 통지 + N영업일 이의 신청 기한 — 옛 규칙. 약관은 「통지받은 날부터 7일」(2026-11-29)이라 소비자 화면은 쓰지 않는다 */
+  /** 정지 통지 + N영업일 이의 신청 기한 — 브랜드 · 인플루언서용. 소비자는 `userSanctionAppealDays` */
   sanctionAppealBusinessDays: number;
   sanctionAppealReviewBusinessDays: number | null;
   /** 취소 요청 + N영업일 안에 브랜드가 응답한다 — 자동 승인 없음, 넘기면 운영팀이 브랜드 확인 후 취소 */
   cancelRequestRespondBusinessDays: number;
   creatorAccountReviewBusinessDays: number | null;
   groupBuySuspensionAppealBusinessDays: number;
+  /** 소비자 정지 이의 신청 기한 — 통지받은 날부터 N일(달력일 · 소비자 약관 제32조① · BE 5d6789ec) */
+  userSanctionAppealDays?: number;
 }

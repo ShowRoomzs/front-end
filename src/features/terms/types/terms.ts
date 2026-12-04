@@ -22,6 +22,11 @@ export interface TermsDocument {
   effectiveDate: string;
 }
 
+/** 본문 형식(BE bbdaec6a · 12-03 수정요청 D-2) — HTML: 허용 태그만 든 HTML · TEXT: HTML 저장 이전 버전의 평문 */
+export type TermsContentFormat = "TEXT" | "HTML";
+
 export interface TermsDocumentDetail extends TermsDocument {
   content: string;
+  /** 옛 서버 응답에는 없다 — 없으면 내용으로 추정한다(`isTermsHtml`) */
+  contentFormat?: TermsContentFormat | null;
 }

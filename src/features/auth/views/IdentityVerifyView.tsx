@@ -110,7 +110,11 @@ export default function IdentityVerifyView() {
         return;
       }
       if (result.status === "FAILED") {
-        navigation.navigate(AUTH_ROUTES.VERIFY_FAILED, { registerToken, onSuccessLogin });
+        navigation.navigate(AUTH_ROUTES.VERIFY_FAILED, {
+          registerToken,
+          onSuccessLogin,
+          reason: result.reason,
+        });
         return;
       }
       navigation.navigate(AUTH_ROUTES.SIGN_UP, { registerToken, onSuccessLogin });

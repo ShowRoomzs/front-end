@@ -4,7 +4,7 @@ import { AccountStatusResponse } from "@/features/account/types/accountStatus";
 /**
  * ⚠️ DEV 전용 목업 — `accountStatusService.get`이 `__DEV__`일 때만 동적 `import()`로 부른다.
  *
- * 값은 시안(C20 1c)에 맞춘 예시다 — 사유 「욕설·비방」, 정지 7일, 이의 신청 기한은 화면이 정지 시각 + 7일로 센다(서버 appealDeadlineAt은 옛 3영업일 값 그대로 둔다).
+ * 값은 시안(C20 1c)에 맞춘 예시다 — 사유 「욕설·비방」, 정지 7일, 이의 신청 기한 통지일 + 7일(서버 5d6789ec).
  * 날짜는 오늘 기준으로 만든다(목업을 언제 열어도 「자동 해제」가 미래에 있게).
  */
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -43,8 +43,12 @@ export function buildAccountStatusMock(mock: Exclude<DevAccountStatusMock, "OFF"
         endsOn,
         autoReleaseAt: kstAt(kstDate(7), "00:00:00"),
         periodDays: 7,
-        appealDeadlineAt: kstAt(kstDate(3), "23:59:59"),
+        appealDeadlineAt: kstAt(kstDate(7), "23:59:59"),
         appealReviewBusinessDays: null,
+        appealBusinessDays: null,
+        appealDays: 7,
+        appealDayUnit: "CALENDAR_DAY",
+        appealPeriodLabel: "통지 후 7일",
       },
     },
     releaseNotice: null,

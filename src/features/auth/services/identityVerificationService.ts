@@ -18,8 +18,60 @@ export type IdentityVerificationResult =
   | { status: "SUCCESS" }
   /** 만 14세 미만 — 법령상 가입 불가(C0 1d) */
   | { status: "AGE_RESTRICTED" }
-  /** 창 닫힘 · 시간 초과 · 통신사 불일치 · 명의 중복을 한데 묶는다(C0 1e). 사용자에게는 "다시 하면 된다"가 중요하다 */
+  /**
+   * 창 닫힘 · 시간 초과 · 통신사 불일치를 한데 묶는다(C0 1e). 사용자에게는 "다시 하면 된다"가 중요하다.
+   * `reason`은 서버 오류 코드(`IDENTITY_*`) 또는 `SESSION_EXPIRED`(토큰 만료 401) — 다시 해도 안 되는
+   * 명의 중복 · 가입 시간 만료만 문구를 따로 쓴다(`identityFailureCopy`)
+   */
   | { status: "FAILED"; reason?: string };
+
+/** 가입 토큰(registerToken · 5분) · 로그인 토큰이 만료된 401 — 다시 인증해도 같으니 로그인부터 다시 한다 */
+export const IDENTITY_SESSION_EXPIRED = "SESSION_EXPIRED";
+
+/** 다시 인증해도 결과가 같은 사유 — 1e 화면이 [다시 인증하기] 대신 로그인 화면으로 보낸다 */
+export function isRetryableIdentityFailure(reason?: string) {
+  return reason !== "IDENTITY_ALREADY_REGISTERED" && reason !== IDENTITY_SESSION_EXPIRED;
+}
+
+/**
+ * 실패 사유 → 문구. 가입 1e 화면(제목 · 설명)과 회원정보 재인증 토스트(`toast`)가 같이 쓴다.
+ * 창을 닫았거나 인증사가 실패를 돌려준 경우(`IDENTITY_VERIFICATION_NOT_COMPLETED` · `_FAILED` · `_EXPIRED`)는
+ * 시안 1e 기본 문구 그대로다.
+ */
+export function identityFailureCopy(reason?: string) {
+  switch (reason) {
+    case "IDENTITY_ALREADY_REGISTERED":
+      return {
+        title: "이미 가입된 명의예요",
+        description: "같은 명의로 가입한 계정이 있어요.\n처음 가입한 계정으로 로그인해 주세요.",
+        toast: "다른 계정에 등록된 명의라 갱신할 수 없어요",
+      };
+    case IDENTITY_SESSION_EXPIRED:
+      return {
+        title: "인증 시간이 지났어요",
+        description: "가입 유효 시간이 지났어요.\n처음부터 다시 로그인해 주세요.",
+        toast: "로그인이 만료됐어요. 다시 로그인한 뒤 시도해 주세요",
+      };
+    case "IDENTITY_GATEWAY_ERROR":
+      return {
+        title: "인증이 완료되지 않았어요",
+        description: "인증사와 연결이 원활하지 않아요.\n잠시 후 다시 시도해 주세요.",
+        toast: "인증사와 연결이 원활하지 않아요. 잠시 후 다시 시도해 주세요",
+      };
+    case "UNDER_MIN_AGE":
+      return {
+        title: "만 14세 미만은 가입할 수 없어요",
+        description: "",
+        toast: "만 14세 미만은 본인인증을 할 수 없어요",
+      };
+    default:
+      return {
+        title: "인증이 완료되지 않았어요",
+        description: "시간이 초과되었거나 인증 창이 닫혔어요.\n잠시 후 다시 시도해 주세요.",
+        toast: "본인인증이 완료되지 않았어요. 잠시 후 다시 시도해 주세요",
+      };
+  }
+}
 
 /** 포트원 인증창 요청 — 시작 API가 준 값 그대로다 */
 export interface IdentityVerificationWindow {
@@ -35,7 +87,11 @@ export interface IdentityVerificationSdkResult {
   pgCode?: string;
 }
 
-/** 서버 `FakeIdentityGateway.CHANNEL_KEY` — 실제 인증창을 열 수 없는 채널 */
+/**
+ * 서버 `FakeIdentityGateway.STORE_ID` · `CHANNEL_KEY` — 실제 인증창을 열 수 없는 상점 · 채널.
+ * 운영은 `PORTONE_IDENTITY_ENABLED=true`라 KCP 채널 키가 내려와 실제 창이 열린다(BE 테스트 페이지 38a47850은 storeId로 가린다)
+ */
+const FAKE_STORE_ID = "store-fake";
 const FAKE_CHANNEL_KEY = "channel-key-fake-identity";
 
 /**
@@ -48,6 +104,9 @@ const signupInstance = axios.create({
 
 const PATH = "/user/identity-verifications";
 
+/** 인증사 통신 실패(502) 뒤 완료를 한 번 더 부르기까지 */
+const GATEWAY_RETRY_DELAY_MS = 1500;
+
 function post<T>(url: string, body: unknown, registerToken?: string) {
   return registerToken
     ? signupInstance.post<T>(url, body, { headers: { Authorization: `Bearer ${registerToken}` } })
@@ -56,10 +115,13 @@ function post<T>(url: string, body: unknown, registerToken?: string) {
 
 /** 실제 인증창을 띄워야 하는가 — 가짜 게이트웨이면 창 없이 완료로 넘어간다 */
 export function needsPassWindow(window: IdentityVerificationWindow) {
-  return window.channelKey !== FAKE_CHANNEL_KEY;
+  return window.storeId !== FAKE_STORE_ID && window.channelKey !== FAKE_CHANNEL_KEY;
 }
 
-/** 서버 오류 코드를 화면 분기로 — 403 `UNDER_MIN_AGE`만 따로, 나머지는 「다시 인증하기」 */
+/**
+ * 서버 오류 → 화면 분기. 403 `UNDER_MIN_AGE`는 14세 차단(1d), 나머지는 1e 「다시 인증하기」.
+ * 401은 코드가 여럿(`UNAUTHORIZED` 등)이라 상태로 본다 — 가입 토큰(5분)이 지나면 다시 인증해도 같다.
+ */
 export function toVerificationResult(error: unknown): IdentityVerificationResult {
   const code = isAxiosError(error)
     ? (error.response?.data as { code?: string } | undefined)?.code
@@ -67,6 +129,9 @@ export function toVerificationResult(error: unknown): IdentityVerificationResult
 
   if (code === "UNDER_MIN_AGE") {
     return { status: "AGE_RESTRICTED" };
+  }
+  if (isAxiosError(error) && error.response?.status === 401) {
+    return { status: "FAILED", reason: IDENTITY_SESSION_EXPIRED };
   }
   return { status: "FAILED", reason: code };
 }
@@ -91,11 +156,36 @@ export async function completeIdentityVerification(
   sdkResult: IdentityVerificationSdkResult | null,
   registerToken?: string
 ): Promise<IdentityVerificationResult> {
+  // 기록용 값이다 — 서버 `@Size(max = 64)`를 넘겨 400이 나면 인증은 됐는데 실패로 보이므로 잘라 보낸다(BE 테스트 페이지와 같다)
+  const cut = (value?: string) => (value == null ? undefined : String(value).slice(0, 64));
+  const body = sdkResult
+    ? {
+        identityVerificationTxId: cut(sdkResult.identityVerificationTxId),
+        code: cut(sdkResult.code),
+        pgCode: cut(sdkResult.pgCode),
+      }
+    : {};
+
+  const url = `${PATH}/${encodeURIComponent(identityVerificationId)}/complete`;
+
   try {
-    await post(`${PATH}/${identityVerificationId}/complete`, sdkResult ?? {}, registerToken);
+    await post(url, body, registerToken);
 
     return { status: "SUCCESS" };
   } catch (error) {
-    return toVerificationResult(error);
+    const result = toVerificationResult(error);
+
+    // 502 `IDENTITY_GATEWAY_ERROR`는 「결과 모름」이고 행이 남아 같은 id로 다시 부를 수 있다 — 한 번만 더 묻는다
+    if (result.status === "FAILED" && result.reason === "IDENTITY_GATEWAY_ERROR") {
+      await new Promise(resolve => setTimeout(resolve, GATEWAY_RETRY_DELAY_MS));
+      try {
+        await post(url, body, registerToken);
+
+        return { status: "SUCCESS" };
+      } catch (retryError) {
+        return toVerificationResult(retryError);
+      }
+    }
+    return result;
   }
 }

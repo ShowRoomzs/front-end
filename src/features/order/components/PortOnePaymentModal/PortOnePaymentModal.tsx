@@ -6,6 +6,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { CloseIcon } from "@/common/components/DsIcon/icons";
 import Typography from "@/common/components/Typography/Typography";
 import { PaymentWindow, PortOneClientResult } from "@/features/order/types/payment";
+import { toPortOneMethodOption } from "@/features/order/utils/portOneMethodOption";
 
 /**
  * 포트원 결제창 — 주문 결제(C9)와 반품·교환 배송비 결제(C10-3 · C10-5)가 같이 쓴다.
@@ -34,7 +35,7 @@ type PortOneRequest = ComponentProps<typeof Payment>["request"];
 /**
  * 서버의 평평한 `payment` 블록 → SDK 요청.
  *
- * 카드사·간편결제 두 필드만 중첩 객체로 옮긴다. `customer.email`이 null이면 키를 빼고 보낸다
+ * 카드사 · 할부 고정 · 간편결제만 중첩 객체로 옮긴다(`toPortOneMethodOption` — 웹과 같다). `customer.email`이 null이면 키를 빼고 보낸다
  * (개인정보 제3자 제공 동의 범위에 따라 서버가 비운다). `redirectUrl`은 넣지 않는다 — RN SDK가
  * 내부에서 `portone://blank`로 덮어쓰고 그 결과를 `onComplete`로 돌려준다.
  */
@@ -47,12 +48,7 @@ export function toPortOneRequest(payment: PaymentWindow): PortOneRequest {
     totalAmount: payment.totalAmount,
     currency: payment.currency,
     payMethod: payment.payMethod,
-    ...(payment.payMethod === "CARD" && payment.cardCompany
-      ? { card: { cardCompany: payment.cardCompany } }
-      : {}),
-    ...(payment.payMethod === "EASY_PAY" && payment.easyPayProvider
-      ? { easyPay: { easyPayProvider: payment.easyPayProvider } }
-      : {}),
+    ...toPortOneMethodOption(payment),
     customer: {
       fullName: payment.customer.fullName,
       phoneNumber: payment.customer.phoneNumber,

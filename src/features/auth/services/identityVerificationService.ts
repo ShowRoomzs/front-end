@@ -29,6 +29,13 @@ export type IdentityVerificationResult =
 /** 가입 토큰(registerToken · 5분) · 로그인 토큰이 만료된 401 — 다시 인증해도 같으니 로그인부터 다시 한다 */
 export const IDENTITY_SESSION_EXPIRED = "SESSION_EXPIRED";
 
+/**
+ * 인증창이 인증사 오류로 열리지 않음 — 앱 SDK는 onError로 메시지만 주고, 웹 SDK는 응답 code가 PG_PROVIDER_ERROR다.
+ * 창을 닫은 것과 다르게 안내한다(12-05 실폰: KCP 설정 누락으로 「정보조회가 올바르지 않습니다」).
+ */
+export const IDENTITY_WINDOW_ERROR = "IDENTITY_WINDOW_ERROR";
+const WINDOW_ERROR_SDK_CODES = new Set([IDENTITY_WINDOW_ERROR, "PG_PROVIDER_ERROR"]);
+
 /** 다시 인증해도 결과가 같은 사유 — 1e 화면이 [다시 인증하기] 대신 로그인 화면으로 보낸다 */
 export function isRetryableIdentityFailure(reason?: string) {
   return reason !== "IDENTITY_ALREADY_REGISTERED" && reason !== IDENTITY_SESSION_EXPIRED;
@@ -58,6 +65,13 @@ export function identityFailureCopy(reason?: string) {
         title: "인증이 완료되지 않았어요",
         description: "인증사와 연결이 원활하지 않아요.\n잠시 후 다시 시도해 주세요.",
         toast: "인증사와 연결이 원활하지 않아요. 잠시 후 다시 시도해 주세요",
+      };
+    case IDENTITY_WINDOW_ERROR:
+      return {
+        title: "본인인증 창을 열지 못했어요",
+        description:
+          "본인인증 서비스 연결에 문제가 있어요.\n잠시 후 다시 시도하고, 계속되면 고객센터로 알려 주세요.",
+        toast: "본인인증 창을 열지 못했어요. 잠시 후 다시 시도해 주세요",
       };
     case "UNDER_MIN_AGE":
       return {
@@ -175,6 +189,16 @@ export async function completeIdentityVerification(
     return { status: "SUCCESS" };
   } catch (error) {
     const result = toVerificationResult(error);
+
+    // 창 자체가 인증사 오류로 열리지 않았으면 서버는 「미완료」로만 답한다 — 창 오류로 바꿔 안내한다
+    if (
+      result.status === "FAILED" &&
+      isRetryableIdentityFailure(result.reason) &&
+      sdkResult?.code != null &&
+      WINDOW_ERROR_SDK_CODES.has(sdkResult.code)
+    ) {
+      return { status: "FAILED", reason: IDENTITY_WINDOW_ERROR };
+    }
 
     // 502 `IDENTITY_GATEWAY_ERROR`는 「결과 모름」이고 행이 남아 같은 id로 다시 부를 수 있다 — 한 번만 더 묻는다
     if (result.status === "FAILED" && result.reason === "IDENTITY_GATEWAY_ERROR") {

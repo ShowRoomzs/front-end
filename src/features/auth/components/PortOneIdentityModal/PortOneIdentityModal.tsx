@@ -6,6 +6,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { CloseIcon } from "@/common/components/DsIcon/icons";
 import Typography from "@/common/components/Typography/Typography";
 import {
+  IDENTITY_WINDOW_ERROR,
   IdentityVerificationSdkResult,
   IdentityVerificationWindow,
 } from "@/features/auth/services/identityVerificationService";
@@ -65,7 +66,8 @@ export default function PortOneIdentityModal(props: PortOneIdentityModalProps) {
               pgCode: response.pgCode,
             })
           }
-          onError={() => finish(null)}
+          // SDK는 창 호출 실패(인증사 설정 오류 등)를 메시지만 담은 Error로 준다 — 닫기와 구분해 넘긴다
+          onError={() => finish({ code: IDENTITY_WINDOW_ERROR })}
         />
       </SafeAreaView>
     </Modal>

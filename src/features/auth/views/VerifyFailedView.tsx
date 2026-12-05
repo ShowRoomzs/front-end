@@ -1,4 +1,4 @@
-import { RouteProp, useRoute } from "@react-navigation/native";
+import { RouteProp, StackActions, useRoute } from "@react-navigation/native";
 import { TouchableOpacity, View } from "react-native";
 import Svg, { Circle, Path } from "react-native-svg";
 
@@ -37,10 +37,12 @@ export default function VerifyFailedView() {
   const handleRetry = () => {
     if (!canRetry) {
       // 14세 차단(AgeRestrictedView)과 같은 길 — 로그인 첫 화면으로. 로그인 뒤 할 일은 그대로 넘긴다
-      navigation.navigate(AUTH_ROUTES.AUTH_HOME, { onSuccessLogin });
+      navigation.dispatch(StackActions.popTo(AUTH_ROUTES.AUTH_HOME, { onSuccessLogin }));
       return;
     }
-    navigation.navigate(AUTH_ROUTES.IDENTITY_VERIFY, { registerToken, onSuccessLogin });
+    // 내비게이션 7의 navigate는 뒤로 가지 않고 새로 쌓는다 — 실패할 때마다 「인증 → 실패」가 한 벌씩 쌓여
+    // 뒤로 가기를 여러 번 눌러야 했다(12-05 실폰). 원래 인증 화면으로 돌아간다
+    navigation.dispatch(StackActions.popTo(AUTH_ROUTES.IDENTITY_VERIFY, { registerToken, onSuccessLogin }));
   };
 
   return (

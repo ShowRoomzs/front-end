@@ -11,7 +11,7 @@ import Icon from "@/common/components/Icon/Icon";
 import { CountBadge } from "@/common/components/IconBadge/IconBadge";
 import LoginPrompt from "@/common/components/LoginPrompt/LoginPrompt";
 import MenuGroup, { MenuItem } from "@/common/components/MenuGroup/MenuGroup";
-import Typography from "@/common/components/Typography/Typography";
+import ScreenHeaderBar from "@/common/components/ScreenHeaderBar/ScreenHeaderBar";
 import { BUSINESS_INFO } from "@/common/constants/business";
 import { usePermissionPress } from "@/common/hooks/usePermissionPress";
 import { useMainNavigation, useMypageNavigation } from "@/common/router";
@@ -20,7 +20,6 @@ import { MypageStackParamList } from "@/common/router/types";
 import { useUserStore } from "@/common/stores/useUserStore";
 import { COMMON_ASSETS } from "@/common/utils/assets";
 import { loadUser } from "@/common/utils/loadUser";
-import SuspensionBanner from "@/features/account/components/SuspensionBanner";
 import { useCartItemCount } from "@/features/cart/hooks/useGetCart";
 import MypageProfileCard from "@/features/mypage/components/MypageProfileCard/MypageProfileCard";
 import OrderStatusCard, {
@@ -171,34 +170,29 @@ export default function MypageView() {
 
   return (
     <View className="flex-1 bg-white">
-      <View
-        // 위 여유가 2px뿐이면 장바구니 배지가 헤더 밖으로 나가 잘린다. 총 높이는 그대로 두고 위만 넓혔다
-        className="flex-row items-center border-b-[0.5px] border-divider bg-white pb-9 pt-5"
-        style={{ paddingHorizontal: 16 }}
-      >
-        <Typography
-          style={{ fontSize: 18, fontWeight: "700", lineHeight: 18, letterSpacing: -0.5 }}
-          className="text-ink"
-        >
-          마이
-        </Typography>
-        <View className="flex-1" />
-        <View className="flex-row" style={{ gap: 18 }}>
-          <TouchableOpacity
-            onPress={handlePressSetting}
-            activeOpacity={0.55}
-            style={{ padding: 9, margin: -9 }}
-          >
-            <Icon icon={COMMON_ASSETS.setting} width={25} height={25} />
-          </TouchableOpacity>
-          <TouchableOpacity onPress={handlePressCart} activeOpacity={0.55} style={{ padding: 9, margin: -9 }}>
-            <CartIcon size={25} />
-            <CountBadge count={cartItemCount} />
-          </TouchableOpacity>
-        </View>
-      </View>
-
-      <SuspensionBanner />
+      {/* 팔로잉 · 좋아요와 같은 헤더(높이 · 여백 통일) — 정지 배너도 헤더가 바로 아래에 붙인다 */}
+      <ScreenHeaderBar
+        title="마이"
+        right={
+          <View className="flex-row" style={{ gap: 18 }}>
+            <TouchableOpacity
+              onPress={handlePressSetting}
+              activeOpacity={0.55}
+              style={{ padding: 9, margin: -9 }}
+            >
+              <Icon icon={COMMON_ASSETS.setting} width={25} height={25} />
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={handlePressCart}
+              activeOpacity={0.55}
+              style={{ padding: 9, margin: -9 }}
+            >
+              <CartIcon size={25} />
+              <CountBadge count={cartItemCount} />
+            </TouchableOpacity>
+          </View>
+        }
+      />
 
       <ScrollView
         ref={scrollRef}

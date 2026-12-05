@@ -21,8 +21,15 @@ function openCommon(screen: string, params: object) {
   navigateFromRoot(ROOT_ROUTES.COMMON, { screen, params });
 }
 
+/**
+ * 마이 탭 안쪽 화면 — `initial: false`로 마이 첫 화면을 밑에 깐다. 없으면 마이 탭 스택에 대상 화면 하나만 남아
+ * 마이 탭이 그 화면으로 덮이고, 뒤로 가기가 홈으로 빠졌다(12-05 실폰 · 알림 → 1:1 문의 상세)
+ */
 function openMypage(screen: string, params?: object) {
-  navigateFromRoot(ROOT_ROUTES.HOME, { screen: HOME_ROUTES.MYPAGE, params: { screen, params } });
+  navigateFromRoot(ROOT_ROUTES.HOME, {
+    screen: HOME_ROUTES.MYPAGE,
+    params: { screen, params, initial: false },
+  });
 }
 
 function go(navigate: () => void) {

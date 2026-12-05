@@ -1,3 +1,4 @@
+import { StackActions } from "@react-navigation/native";
 import { TouchableOpacity, View } from "react-native";
 import Svg, { Circle, Path } from "react-native-svg";
 
@@ -21,7 +22,7 @@ export default function AgeRestrictedView() {
 
   return (
     <View className="flex-1 bg-white">
-      <ScreenHeader onPressBack={() => navigation.navigate(AUTH_ROUTES.AUTH_HOME, {})} />
+      <ScreenHeader onPressBack={() => navigation.dispatch(StackActions.popTo(AUTH_ROUTES.AUTH_HOME, {}))} />
 
       <AuthNoticeLayout
         iconBackgroundColor="#FEF4F6"
@@ -37,7 +38,7 @@ export default function AgeRestrictedView() {
         notice={"인증 정보는 가입 가능 여부 확인에만 쓰이고\n즉시 폐기됩니다"}
         footer={
           <TouchableOpacity
-            onPress={() => navigation.navigate(AUTH_ROUTES.AUTH_HOME, {})}
+            onPress={() => navigation.dispatch(StackActions.popTo(AUTH_ROUTES.AUTH_HOME, {}))}
             activeOpacity={0.75}
             className="h-52 flex-row items-center justify-center rounded-base bg-rose"
           >

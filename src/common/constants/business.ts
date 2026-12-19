@@ -20,7 +20,7 @@ export const BUSINESS_INFO = {
   mailOrderNumber: "통신판매업신고 제2026-용인수지-3777호",
   privacyOfficer: "개인정보 보호책임자 소병서 (010-3325-6416)",
   // 12-08 대표: 고객센터 전화 공개(전자상거래법상 사이버몰 운영자 표시 항목)
-  customerService: "고객센터 010-3325-6416 · official.showroomz@gmail.com",
+  customerService: "고객센터 010-3325-6416 · contact@showroomz.co.kr",
   operatingHours: "평일 10:00–18:00 (점심 13:00–14:00 · 주말·공휴일 휴무)",
   /**
    * 민원 책임 고지 — 중개위탁판매라 거래 책임과 배송·교환·환불·민원 처리를 쇼룸즈가 진다(2026-11-20 지시 문구 그대로).

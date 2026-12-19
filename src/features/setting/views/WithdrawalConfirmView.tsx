@@ -1,5 +1,5 @@
 import { RouteProp, useRoute } from "@react-navigation/native";
-import { useCallback, useState } from "react";
+import { ReactNode, useCallback, useState } from "react";
 import { ScrollView, TouchableOpacity, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Circle, Path } from "react-native-svg";
@@ -27,7 +27,7 @@ import { useWithdrawlMutation } from "@/features/setting/hooks/useWithdrawlMutat
  *
  * 차단 사유(있을 때) → 결과 고지 3가지 → 하단 동의 + [탈퇴하기].
  *
- * 삭제되는 것과 **법정 기간 보관되는 것**을 나눠 적는다. 전자상거래법상 거래 기록은 즉시
+ * 삭제되는 것과 **법정 기간 보관되는 것**을 항목별로 나눠 적는다(처리방침 4장 ②). 거래 기록은 즉시
  * 폐기할 수 없으므로 "모두 삭제된다"고만 쓰면 사실과 다르다.
  *
  * 하단은 [탈퇴하기](좌·중립 외곽선 — 로즈를 쓰지 않는다)와 [계속 사용하기](우·로즈)다.
@@ -39,12 +39,42 @@ const NOTICE_ICON_PROPS = {
   strokeLinejoin: "miter",
 } as const;
 
+/**
+ * 삭제 · 보관 항목 — 개인정보처리방침(2026-12-18 시행본) 4장 ②. 홈페이지 계정 삭제 안내(landing
+ * AccountDeletionPage, 플레이 계정 삭제 URL)와 **같은 문장**이어야 한다 — 한쪽을 고치면 다른 쪽도 고친다.
+ */
+const DELETED_ITEMS = [
+  "닉네임 · 프로필 사진 등 회원 정보",
+  "팔로잉 · 좋아요 · 장바구니 등 활동 기록",
+  // 주문에 쓴 수령인 정보는 거래 기록으로 보관되고, 저장해 둔 배송지만 지운다
+  "저장한 배송지",
+  "최근 검색어",
+  "앱 알림을 받기 위한 기기 식별값",
+];
+
+const RETAINED_ITEMS = [
+  "계약 또는 청약철회 등에 관한 기록(주문자 · 수령인 정보, 주문 · 취소 · 교환 · 환불 정보): 5년 — 전자상거래법 시행령 제6조",
+  "대금결제 및 재화 등의 공급에 관한 기록(결제 정보, 송장번호): 5년 — 같은 시행령 제6조",
+  "소비자의 불만 또는 분쟁처리에 관한 기록(문의 내용, 상담 · 처리 기록): 3년 — 같은 시행령 제6조",
+  "환불 계좌 정보: 환급 송금이 끝나면 바로 파기(결제 기록에 포함된 부분은 위 5년)",
+  "로그인 기록: 3개월 — 통신비밀보호법 제15조의2",
+  "방문자 식별값과 게시물 노출 · 쇼룸 방문 · 상품 상세 조회 기록: 수집일부터 1년 — 그 뒤에는 개인을 알아볼 수 없는 일자별 합계만 남김",
+  "관계 법령 위반으로 수사 · 조사가 진행 중이면 끝날 때까지 보관",
+];
+
 /** 아이콘은 디자인의 각진 라인 세트를 그대로 쓴다 — 휴지통 · 문서 · 방패 */
-const WITHDRAWAL_NOTICES = [
+const WITHDRAWAL_NOTICES: Array<{
+  key: string;
+  title: string;
+  description: string;
+  items?: Array<string>;
+  icon: ReactNode;
+}> = [
   {
     key: "account",
     title: "계정과 활동 기록이 삭제돼요",
-    description: "닉네임·프로필 사진·팔로잉·좋아요·장바구니가 모두 사라지고 되돌릴 수 없어요",
+    description: "아래 정보가 모두 사라지고 되돌릴 수 없어요",
+    items: DELETED_ITEMS,
     icon: (
       <>
         <Path d="M5.5 7.5h13l-1 12h-11z" {...NOTICE_ICON_PROPS} />
@@ -56,8 +86,9 @@ const WITHDRAWAL_NOTICES = [
   },
   {
     key: "order",
-    title: "주문·결제 기록은 일정 기간 보관돼요",
-    description: "전자상거래법에 따라 거래 기록은 법정 기간 동안 분리 보관 후 파기합니다",
+    title: "일부 기록은 법령에 따라 보관돼요",
+    description: "회원 정보는 바로 파기해요. 아래 기록만 분리 보관한 뒤 기간이 지나면 파기해요",
+    items: RETAINED_ITEMS,
     icon: (
       <>
         <Path d="M6 4.5h9l3.5 3.5v11.5h-12.5z" {...NOTICE_ICON_PROPS} />
@@ -263,6 +294,22 @@ export default function WithdrawalConfirmView() {
                   >
                     {notice.description}
                   </Typography>
+                  {notice.items?.map(item => (
+                    <View key={item} className="flex-row" style={{ marginTop: 2 }}>
+                      <Typography
+                        style={{ fontSize: 12.5, lineHeight: 20, width: 10 }}
+                        className="text-gray45"
+                      >
+                        ·
+                      </Typography>
+                      <Typography
+                        style={{ fontSize: 12.5, lineHeight: 20 }}
+                        className="min-w-0 flex-1 text-gray45"
+                      >
+                        {item}
+                      </Typography>
+                    </View>
+                  ))}
                 </View>
               </View>
             ))}

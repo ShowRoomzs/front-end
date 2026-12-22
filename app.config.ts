@@ -135,6 +135,8 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       permissions: ["android.permission.POST_NOTIFICATIONS"],
     },
     web: {
+      // 브라우저 탭 이름(12.22 대표) — 휴대폰 앱 이름은 위 `name`(쇼룸즈) 그대로
+      name: "쇼룸즈 | 좋아하는 인플루언서의 공구",
       favicon: "./assets/favicon.png",
     },
     extra: {

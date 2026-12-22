@@ -48,7 +48,7 @@ export function handleOAuthCallback(): boolean {
     // 저장소가 막힌 브라우저(사생활 보호 모드 등) — BroadcastChannel로 이미 보냈다
   }
 
-  document.title = "SHOWROOMZ 로그인";
+  document.title = "로그인 | 쇼룸즈";
   document.body.style.cssText =
     "margin:0;display:flex;align-items:center;justify-content:center;height:100vh;" +
     "font-family:-apple-system,BlinkMacSystemFont,sans-serif;color:#555;font-size:15px;";

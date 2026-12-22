@@ -135,8 +135,9 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       permissions: ["android.permission.POST_NOTIFICATIONS"],
     },
     web: {
-      // 브라우저 탭 아이콘 — 앱 아이콘과 같은 로즈 S. 홈 화면 아이콘 · 매니페스트는 public/ 에 있다(웹 전용)
-      favicon: "./assets/appicon-ios.png",
+      // 브라우저 탭 이름 · 아이콘(12.22 대표) — 휴대폰 앱 이름은 위 `name`(쇼룸즈) 그대로. 웹은 public/index.html이 실제 탭 아이콘 · 제목을 정한다
+      name: "쇼룸즈 | 좋아하는 인플루언서의 공구",
+      favicon: "./assets/favicon.png",
     },
     extra: {
       eas: {

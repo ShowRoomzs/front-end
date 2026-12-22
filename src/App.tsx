@@ -23,6 +23,9 @@ SplashScreen.preventAutoHideAsync();
 // 안드로이드 네이티브 스플래시(흰 화면)가 걷히는 길이 — 그 아래 워드마크가 이 시간 동안 페이드인된다(시안 C19, 0.2초)
 SplashScreen.setOptions({ duration: NATIVE_FADE_MS, fade: true });
 
+/** 웹 탭 제목 — app.config.ts web.name · public/index.html <title>과 같은 문장(12.22 대표) */
+const WEB_DOCUMENT_TITLE = "쇼룸즈 | 좋아하는 인플루언서의 공구";
+
 const THEME = {
   ...DefaultTheme,
   colors: {
@@ -48,8 +51,9 @@ export default function App() {
               ref={navigationRef}
               theme={THEME}
               linking={linking}
-              // 웹 탭 제목 — 기본값은 화면 이름(home · productDetail)이라 그대로 보인다. 앱에서는 쓰이지 않는다
-              documentTitle={{ formatter: () => "SHOWROOMZ" }}
+              // 웹 탭 제목 — 기본값은 화면 이름(home · productDetail)이라 그대로 보인다. 앱에서는 쓰이지 않는다.
+              // app.config.ts web.name과 같은 문장(12.22 대표) — 화면을 옮길 때마다 이 값으로 다시 쓴다
+              documentTitle={{ formatter: () => WEB_DOCUMENT_TITLE }}
             >
               <PortalProvider>
                 <MainNavigator />

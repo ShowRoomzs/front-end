@@ -14,6 +14,7 @@ import {
 } from "@/features/order/components/OrderParts/OrderParts";
 import { useGetClaimDetail } from "@/features/order/hooks/useOrderQueries";
 import { ClaimDetailResponse } from "@/features/order/types/claim";
+import { courierGuideLine, exchangeFeeLabel, isConsumerPaying } from "@/features/order/utils/claimFee";
 import {
   optionWithQuantity,
   RETURN_TO_MISSING,
@@ -94,10 +95,12 @@ function ReceiptBody(props: {
   const isLater = !detail.info.collectionInvoice;
   const { returnTo, reshipTo } = detail.info;
   const returnLines = returnToLines(returnTo);
-  const courierLine =
-    detail.guide.courierPayment === "COLLECT"
-      ? "착불로 보내주세요 · 택배비는 브랜드가 부담해요"
-      : "선불로 보내주세요 · 반송 택배비는 택배사에 직접 결제해요";
+  const { courierPayment } = detail.guide;
+  const courierLine = courierGuideLine({
+    type: detail.type,
+    payment: courierPayment,
+    consumerPays: isConsumerPaying(detail),
+  });
 
   const notes: Array<{ text: string; strong?: boolean }> = [];
 
@@ -195,11 +198,25 @@ function ReceiptBody(props: {
         <>
           <View className="px-14" style={{ paddingTop: 14, gap: 9 }}>
             <AmountRow label="결제 금액" value={won(detail.refund.approvedAmount)} />
-            <AmountRow
-              label="최초 배송비 차감"
-              value={detail.refund.returnDeduction > 0 ? `-${won(detail.refund.returnDeduction)}` : "0원"}
-              valueColor={detail.refund.returnDeduction > 0 ? "#CF3D61" : "#0F0F0F"}
-            />
+            {detail.refund.paidFeeRefund > 0 && (
+              <AmountRow label="처음 결제한 배송비 환불" value={`+${won(detail.refund.paidFeeRefund)}`} />
+            )}
+            {courierPayment === "COLLECT" && (
+              <AmountRow
+                label="반품 배송비 차감"
+                value={
+                  detail.refund.returnFeeDeduction > 0 ? `-${won(detail.refund.returnFeeDeduction)}` : "0원"
+                }
+                valueColor={detail.refund.returnFeeDeduction > 0 ? "#CF3D61" : "#0F0F0F"}
+              />
+            )}
+            {(courierPayment === "PREPAID" || detail.refund.returnDeduction > 0) && (
+              <AmountRow
+                label="최초 배송비 차감"
+                value={detail.refund.returnDeduction > 0 ? `-${won(detail.refund.returnDeduction)}` : "0원"}
+                valueColor={detail.refund.returnDeduction > 0 ? "#CF3D61" : "#0F0F0F"}
+              />
+            )}
           </View>
           <MoneyTotal label="환불 예정 금액" value={won(detail.refund.amount)} />
           {!!detail.refund.refundMethodLabel && (
@@ -216,7 +233,10 @@ function ReceiptBody(props: {
               label="교환 상품 금액"
               value={won(detail.items.reduce((sum, item) => sum + item.amount, 0))}
             />
-            <AmountRow label="재발송 배송비" value={won(detail.exchangePayment.reshipFee)} />
+            <AmountRow
+              label={exchangeFeeLabel(courierPayment)}
+              value={won(detail.exchangePayment.reshipFee)}
+            />
           </View>
           <MoneyTotal label="결제 금액" value={won(detail.exchangePayment.paidAmount)} />
           <View className="px-14 pt-10">

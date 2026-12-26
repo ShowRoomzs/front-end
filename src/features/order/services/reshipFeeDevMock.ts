@@ -14,11 +14,19 @@ import { ClaimDetailResponse } from "@/features/order/types/claim";
  * 전체 반려는 재발송 배송비와 합쳐 결제하고(6,000원), 일부 반려는 환불액에서 함께 뺀다. 서버와 같은 꼴로
  * `amount`는 합계, `reshipFee` · `collectFreight`는 그 분해다(백엔드 58 2-4).
  */
-export type DevReshipMock = "OFF" | "PAYABLE" | "OVERDUE" | "PAID" | "PAYABLE_COLLECT" | "DEDUCTED_COLLECT";
+export type DevReshipMock =
+  | "OFF"
+  | "PAYABLE"
+  | "PAUSED"
+  | "OVERDUE"
+  | "PAID"
+  | "PAYABLE_COLLECT"
+  | "DEDUCTED_COLLECT";
 
 export const DEV_RESHIP_MOCK_OPTIONS: Array<{ mock: DevReshipMock; label: string }> = [
   { mock: "OFF", label: "실제" },
   { mock: "PAYABLE", label: "결제 필요" },
+  { mock: "PAUSED", label: "이의 확인 중" },
   { mock: "OVERDUE", label: "기한 지남" },
   { mock: "PAID", label: "결제 완료" },
   { mock: "PAYABLE_COLLECT", label: "전체 반려 · 착불" },
@@ -62,6 +70,7 @@ export function applyDevReshipMock(
   }
   const isPaid = mock === "PAID";
   const isOverdue = mock === "OVERDUE";
+  const isPaused = mock === "PAUSED";
   const isCollect = mock === "PAYABLE_COLLECT";
 
   return {
@@ -87,6 +96,7 @@ export function applyDevReshipMock(
       collectFreight: isCollect ? AMOUNT : 0,
       dueDate: isPaid ? null : kstDate(isOverdue ? -1 : 14),
       overdue: isOverdue,
+      deadlinePaused: isPaused,
       settledAt: isPaid ? serverNow() : null,
       methodLabel: isPaid ? (paidMethodLabel ?? "신한카드") : null,
       storage: isOverdue
@@ -118,6 +128,7 @@ function applyDeductedCollect(detail: ClaimDetailResponse): ClaimDetailResponse 
       reshipFee: AMOUNT,
       dueDate: null,
       overdue: false,
+      deadlinePaused: false,
       settledAt: null,
       methodLabel: null,
       storage: null,
@@ -126,6 +137,8 @@ function applyDeductedCollect(detail: ClaimDetailResponse): ClaimDetailResponse 
     refund: {
       rejectedAmount: rejectedAmount || null,
       returnDeduction: detail.refund?.returnDeduction ?? 0,
+      returnFeeDeduction: 0,
+      paidFeeRefund: 0,
       approvedAmount,
       reshipDeduction: AMOUNT,
       collectFreightDeduction: AMOUNT,

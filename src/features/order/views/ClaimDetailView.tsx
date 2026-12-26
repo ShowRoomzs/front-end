@@ -15,6 +15,7 @@ import { COMMON_ROUTES } from "@/common/router/routes";
 import { CommonStackParamList } from "@/common/router/types";
 import { successHaptic } from "@/common/utils/haptics";
 import ClaimInspectionBlock, {
+  DeadlinePausedNote,
   FeeLine,
   FeeTotalLine,
 } from "@/features/order/components/ClaimInspectionBlock/ClaimInspectionBlock";
@@ -55,7 +56,6 @@ import {
   ClaimAction,
   ClaimDetailItem,
   ClaimDetailResponse,
-  ClaimInspection,
   ClaimPaymentCompleteResponse,
   ClaimReshipFee,
   UserClaimPhase,
@@ -68,6 +68,12 @@ import {
   paymentSelectionLabel,
   toSubmittedSelection,
 } from "@/features/order/types/payment";
+import {
+  exchangeFeeLabel,
+  isConsumerPaying,
+  joinFees,
+  resolveFreightRefund,
+} from "@/features/order/utils/claimFee";
 import {
   formatDateTimeFull,
   formatDueDate,
@@ -106,6 +112,9 @@ const REJECTED_PHASES: Array<UserClaimPhase> = [
   "REJECTED_DONE",
   "REJECTED_DISPOSED",
 ];
+
+/** 반려 이의를 걸 수 있는 단계(서버 `REJECT_HOLD`) — 여기서 연 문의만 이의로 접수된다 */
+const DISPUTABLE_PHASES: Array<UserClaimPhase> = ["REJECTED_WAITING", "REJECTED_PAY"];
 
 export default function ClaimDetailView() {
   const navigation = useCommonNavigation();
@@ -184,7 +193,7 @@ export default function ClaimDetailView() {
         title: `${isExchange ? "교환" : "반품"} 요청을 철회할까요?`,
         message:
           isExchange && paid > 0
-            ? `결제한 재발송 배송비 ${won(paid)}은\n결제 취소되고, 상품은 배송완료로 돌아가요.`
+            ? `결제한 ${exchangeFeeLabel(detail.guide.courierPayment)} ${won(paid)}은\n결제 취소되고, 상품은 배송완료로 돌아가요.`
             : "철회하면 이 상품은 다시\n배송완료 상태로 돌아가요.",
         buttons: [
           { label: "닫기", variant: "outline" },
@@ -227,7 +236,12 @@ export default function ClaimDetailView() {
           open(COMMON_ROUTES.DELIVERY_TRACKING, { reshipClaimId: item.claimId });
           return;
         case "INQUIRY":
-          open(COMMON_ROUTES.INQUIRY_REGISTER, { orderId: detail.orderId, orderNumber: detail.orderNumber });
+          open(COMMON_ROUTES.INQUIRY_REGISTER, {
+            orderId: detail.orderId,
+            orderNumber: detail.orderNumber,
+            // 반려 보류 중이면 이의 제기다 — 요청을 실어 보내야 서버가 이의로 묶고 결제 기한을 멈춘다
+            disputeClaimId: DISPUTABLE_PHASES.includes(item.phase) ? item.claimId : undefined,
+          });
       }
     },
     [detail, handlePressWithdraw, navigation, open]
@@ -419,9 +433,9 @@ export default function ClaimDetailView() {
 
           {!!detail.inspection && (
             <ClaimInspectionBlock
+              detail={detail}
               inspection={detail.inspection}
               brandName={focused?.brandName ?? ""}
-              initialFee={detail.refund?.returnDeduction}
             />
           )}
           {isOverturnPayable && (
@@ -443,7 +457,7 @@ export default function ClaimDetailView() {
           {!!reshipFee &&
             reshipFee.state !== "WAITING" &&
             reshipFee.state !== "CANCELLED" &&
-            detail.inspection?.state !== "OVERTURN_PAYMENT_PENDING" && (
+            !detail.inspection?.payment && (
               <ReshipFeeBlock
                 reshipFee={reshipFee}
                 kw={kw}
@@ -519,7 +533,7 @@ export default function ClaimDetailView() {
               <View className="px-14 pt-14">
                 <AmountRow
                   even
-                  label="재발송 배송비"
+                  label={exchangeFeeLabel(detail.guide.courierPayment)}
                   value={won(detail.exchangePayment.reshipFee)}
                   labelColor="#3C3C3C"
                   fontSize={13.5}
@@ -550,10 +564,7 @@ export default function ClaimDetailView() {
               </View>
               <BulletNotes
                 style={{ paddingHorizontal: 14, paddingTop: 18, paddingBottom: 26 }}
-                notes={[
-                  "반송 택배비는 보내실 때 택배사에 직접 결제해요. 앱에서는 새 상품을 보내는 재발송 배송비만 결제돼요.",
-                  "요청을 철회하거나 검수에서 브랜드 귀책으로 확인되면 재발송 배송비는 결제 취소돼요.",
-                ]}
+                notes={exchangeNotes(detail)}
               />
             </>
           )}
@@ -619,6 +630,10 @@ function purchaseConfirmLine(detail: ClaimDetailResponse): string | null {
 function GuideBox(props: { detail: ClaimDetailResponse }) {
   const { detail } = props;
   const isCollect = detail.guide.courierPayment === "COLLECT";
+  // 고정 금액 주문은 고객 귀책도 착불이다 — 배송비를 이미 냈거나 환불액에서 빼므로 「브랜드 부담」이라고 적지 않는다
+  const collectNote = isConsumerPaying(detail)
+    ? " 택배사에 따로 내는 돈은 없어요."
+    : " 택배비는 브랜드가 부담해요.";
   const line = (before: string, strong: string, after: string) => (
     <Typography style={{ fontSize: 12.5, lineHeight: 20.6 }} className="text-ink76">
       {before}
@@ -633,17 +648,23 @@ function GuideBox(props: { detail: ClaimDetailResponse }) {
     detail.type === "EXCHANGE"
       ? [
           line(
-            "가까운 택배사에 ",
+            isCollect ? "받았던 택배사에 " : "가까운 택배사에 ",
             isCollect ? "착불로 접수" : "선불로 접수",
             `한 뒤 회수 송장을 등록해 주세요.${
-              isCollect ? " 택배비는 브랜드가 부담해요." : " 반송 택배비는 택배사에 직접 결제해요."
+              isCollect ? collectNote : " 반송 택배비는 택배사에 직접 결제해요."
             }`
           ),
           "상품이 도착해 검수를 마치면 새 상품이 출발해요.",
           "이 상품만 한 박스에 포장해 주세요. 다른 반품·교환 상품은 함께 넣지 마세요.",
         ]
       : [
-          line("가까운 택배사에 접수한 뒤 ", "회수 송장을 등록", "해 주세요. 등록해야 회수 상황이 추적돼요."),
+          line(
+            isCollect ? "받았던 택배사에 " : "가까운 택배사에 ",
+            isCollect ? "착불로 접수" : "선불로 접수",
+            `한 뒤 회수 송장을 등록해 주세요.${
+              isCollect ? collectNote : " 반송 택배비는 택배사에 직접 결제해요."
+            }`
+          ),
           "이 상품만 한 박스에 포장해 주세요. 다른 반품·교환 상품은 함께 넣지 마세요.",
           "브랜드가 받아 검수를 마치면 환불되고, 알림으로 알려드려요.",
         ];
@@ -825,9 +846,12 @@ function ReshipFeeBlock(props: {
   const storagePhase = reshipFee.storage?.phase;
   // 보관 기한 줄 — 기한 전에는 결제 기한이 곧 보관 기한이고, 기한이 지나면 서버가 정한 보관 기한(보관 중일 때만)
   const overdueStorageDue = storagePhase === "STORING" ? reshipFee.storage?.storageDueAt : null;
-  const storageDue = reshipFee.overdue
+  const activeStorageDue = reshipFee.overdue
     ? overdueStorageDue
     : (reshipFee.storage?.storageDueAt ?? reshipFee.dueDate);
+  // 이의를 확인하는 동안에는 보관 기한도 함께 멈춘다 — 지난 날짜를 적지 않는다
+  const storageDue = reshipFee.deadlinePaused ? null : activeStorageDue;
+  const showDueDate = !!reshipFee.dueDate && !reshipFee.deadlinePaused;
   // 승인된 상품이 하나뿐이면 어느 환불액에서 빼는지 상품명으로 짚어준다 — 여럿이면 일반 문장
   const approvedItems = items.filter(
     item => item.phase !== "CANCELLED" && !REJECTED_PHASES.includes(item.phase)
@@ -874,7 +898,7 @@ function ReshipFeeBlock(props: {
               {collect > 0 && kw === "교환"
                 ? "불량 · 오배송으로 신청해 착불로 보내셨기 때문에, "
                 : `${kw}이 반려된 상품을 다시 보내드려요. `}
-              {!!reshipFee.dueDate && (
+              {showDueDate && (
                 <Typography
                   style={{ fontSize: 12.5, fontWeight: "600", lineHeight: 20.6 }}
                   className="text-ink76"
@@ -882,14 +906,15 @@ function ReshipFeeBlock(props: {
                   {formatDueDate(reshipFee.dueDate)}까지
                 </Typography>
               )}
-              {reshipFee.dueDate ? " " : ""}
+              {showDueDate ? " " : ""}
               {collect > 0 && kw === "교환"
                 ? "재발송 배송비와 브랜드가 낸 착불 운임을 결제해 주세요. 결제하면 받으신 상품을 다시 보내드려요."
                 : `${collect > 0 ? "재발송 배송비와 착불 운임을" : "재발송 배송비를"} 결제해 주세요.`}
             </Typography>
           )}
+          {reshipFee.deadlinePaused && <DeadlinePausedNote />}
           {collect > 0 ? (
-            // 착불로 보냈다가 반려 — 브랜드가 낸 회수 운임을 함께 낸다(1021 기-93)
+            // 착불로 보냈다가 반려 — 브랜드가 낸 회수 운임을 함께 낸다(1021 기-93 · 검수 반려 왕복 = 소비자 부담)
             <>
               <FeeLine label="재발송 배송비" value={amount} />
               <FeeLine label="착불 운임 (브랜드가 낸 회수 운임)" value={won(collect)} />
@@ -954,7 +979,7 @@ function ReshipFeeBlock(props: {
       {reshipFee.state === "PAID" &&
         confirmBox(
           paidReshipTitle(items.map(item => item.phase)),
-          `재발송 배송비 ${amount} · ${reshipFee.methodLabel ?? ""} 결제 완료${
+          `${collect > 0 ? "재발송 배송비 · 착불 운임" : "재발송 배송비"} ${won(reshipTotal(reshipFee))} · ${reshipFee.methodLabel ?? ""} 결제 완료${
             reshipFee.settledAt ? ` (${formatMonthDay(reshipFee.settledAt)})` : ""
           }`
         )}
@@ -962,26 +987,93 @@ function ReshipFeeBlock(props: {
   );
 }
 
+/** 교환 결제 정보 아래 안내 — 고정 금액 주문은 왕복 배송비를 냈으므로 택배사에 따로 내는 돈이 없다 */
+function exchangeNotes(detail: ClaimDetailResponse): Array<string> {
+  const { courierPayment } = detail.guide;
+  const cancelNote = `요청을 철회하거나 검수에서 브랜드 귀책으로 확인되면 ${exchangeFeeLabel(courierPayment)}는 결제 취소돼요.`;
+
+  if (courierPayment === "PREPAID") {
+    return [
+      "반송 택배비는 보내실 때 택배사에 직접 결제해요. 앱에서는 새 상품을 보내는 재발송 배송비만 결제돼요.",
+      cancelNote,
+    ];
+  }
+  return isConsumerPaying(detail)
+    ? ["교환 배송비는 왕복 배송비예요. 착불로 보내시면 택배사에 따로 내는 돈은 없어요.", cancelNote]
+    : ["브랜드 귀책 교환은 배송비가 들지 않아요. 받으신 상품은 착불로 보내주세요."];
+}
+
+function refundNotes(params: {
+  returnFee: number;
+  initialFee: number;
+  paidFeeRefund: number;
+  hasAcceptedDispute: boolean;
+}): Array<string> {
+  const { returnFee, initialFee, paidFeeRefund, hasAcceptedDispute } = params;
+  const deducted = joinFees(
+    [
+      { label: "반품 배송비", amount: returnFee },
+      { label: "최초 배송비", amount: initialFee },
+    ],
+    won
+  );
+  const notes: Array<string> = [];
+
+  if (hasAcceptedDispute) {
+    notes.push("반려 이의가 받아들여진 상품은 따로 환불돼요. 위 금액에는 들어 있지 않아요.");
+  }
+  if (deducted) {
+    notes.push(
+      initialFee > 0 && returnFee === 0
+        ? `무료배송으로 받은 주문을 단순 변심으로 반품하면 ${deducted}이 차감돼요.`
+        : `단순 변심으로 반품하면 ${deducted}이 차감돼요.`
+    );
+  }
+  if (paidFeeRefund > 0) {
+    notes.push(
+      `주문한 상품이 모두 취소 · 반품되면 처음 결제한 배송비 ${won(paidFeeRefund)}도 함께 돌려드려요.`
+    );
+  }
+  notes.push("환불은 검수 완료 후 영업일 3–5일 안에 결제 수단으로 돌아가요.");
+  return notes;
+}
+
 function RefundSection(props: {
   detail: ClaimDetailResponse;
   onPressBankInquiry: (refundTaskId: number | null) => void;
 }) {
-  const refund = props.detail.refund!;
-  const inspection: ClaimInspection | null = props.detail.inspection ?? null;
-  // 사유 번복은 검수 판정 블록의 착불 운임, 착불 신청 반려는 서버가 나눠 준 차감액(`reshipDeduction`과 따로)
-  const collectFreight =
-    (inspection?.state === "REASON_OVERTURNED" ? inspection.freight.collectFreight : 0) ||
-    (refund.collectFreightDeduction ?? 0);
-  const isFaultChanged = inspection?.state === "FAULT_CHANGED";
-  const freightRefund = isFaultChanged
-    ? inspection.freight.initialFeeRestored + inspection.freight.prepaidFreightRefund
+  const { detail } = props;
+  const refund = detail.refund!;
+  const { inspection } = detail;
+  // 사유 번복의 회수 운임 — 고정 금액 주문에서는 반품 배송비 그 자체다(고객 귀책으로 바뀐 뒤에도 착불이면 고정 금액)
+  const overturnFreight = inspection?.state === "REASON_OVERTURNED" ? inspection.freight.collectFreight : 0;
+  const isFixedFee = detail.guide.courierPayment === "COLLECT";
+  const returnFeeDeduction = refund.returnFeeDeduction + (isFixedFee ? overturnFreight : 0);
+  // 착불 신청 반려는 서버가 나눠 준 차감액(`reshipDeduction`과 따로)
+  const collectFreight = (isFixedFee ? 0 : overturnFreight) || (refund.collectFreightDeduction ?? 0);
+  // 귀책 변경 운임 환급은 서버 `refund.amount`에 없다 — 따로 세워진 환불이라 합계에 더해 적는다
+  const freightRefund = resolveFreightRefund(detail);
+  const totalRefund = refund.amount + freightRefund;
+  // 반려 이의가 받아들여진 상품 — 환불이 따로 나가는데 서버가 그 금액을 내리지 않는다
+  const hasAcceptedDispute = detail.items.some(item => !!item.rejection && item.phase === "DONE");
+  // 인용되면 서버가 차감 줄을 0으로 되돌리지만 먼저 나간 환불액은 그대로다 — 그 차이를 한 줄로 적어 합계를 맞춘다
+  const deductedBeforeDispute = hasAcceptedDispute
+    ? Math.max(
+        0,
+        refund.approvedAmount -
+          refund.returnDeduction -
+          returnFeeDeduction -
+          refund.reshipDeduction -
+          collectFreight -
+          refund.amount
+      )
     : 0;
   const split = inspection?.refundSplit;
   const bankTransfer = split?.bankTransfer ?? 0;
   // 원래 결제 금액을 넘는 몫은 카드 취소로 돌려줄 수 없어 운영자가 계좌로 보낸다 — 수단 줄에 둘을 나눠 적는다
   const methodLabel =
     refund.refundMethodLabel && bankTransfer > 0
-      ? `${refund.refundMethodLabel} ${won(refund.amount - bankTransfer)} · 계좌 송금 ${won(bankTransfer)}`
+      ? `${refund.refundMethodLabel} ${won(totalRefund - bankTransfer)} · 계좌 송금 ${won(bankTransfer)}`
       : refund.refundMethodLabel;
   const hasRejected =
     refund.rejectedAmount !== null && refund.rejectedAmount !== undefined && refund.rejectedAmount > 0;
@@ -1008,6 +1100,25 @@ function RefundSection(props: {
           labelColor="#3C3C3C"
           fontSize={13.5}
         />
+        {refund.paidFeeRefund > 0 && (
+          <AmountRow
+            even
+            label="처음 결제한 배송비 환불"
+            value={`+${won(refund.paidFeeRefund)}`}
+            labelColor="#3C3C3C"
+            fontSize={13.5}
+          />
+        )}
+        {returnFeeDeduction > 0 && (
+          <AmountRow
+            even
+            label="반품 배송비 차감"
+            value={`-${won(returnFeeDeduction)}`}
+            labelColor="#3C3C3C"
+            valueColor="#CF3D61"
+            fontSize={13.5}
+          />
+        )}
         {refund.returnDeduction > 0 && (
           <AmountRow
             even
@@ -1038,24 +1149,24 @@ function RefundSection(props: {
             fontSize={13.5}
           />
         )}
-        {isFaultChanged && freightRefund > 0 && (
-          <View>
-            <AmountRow
-              even
-              label="귀책 변경 · 운임 환급"
-              value={`+${won(freightRefund)}`}
-              labelColor="#3C3C3C"
-              fontSize={13.5}
-            />
-            <Typography
-              style={{ fontSize: 11.5, lineHeight: 17.25, marginTop: 5 }}
-              className="text-right text-gray45"
-            >
-              {`최초 배송비 ${won(inspection.freight.initialFeeRestored)} + 보내실 때 낸 선불 운임(기본 배송비) ${won(
-                inspection.freight.prepaidFreightRefund
-              )}`}
-            </Typography>
-          </View>
+        {deductedBeforeDispute > 0 && (
+          <AmountRow
+            even
+            label="먼저 환불할 때 뺀 배송비"
+            value={`-${won(deductedBeforeDispute)}`}
+            labelColor="#3C3C3C"
+            valueColor="#CF3D61"
+            fontSize={13.5}
+          />
+        )}
+        {freightRefund > 0 && (
+          <AmountRow
+            even
+            label="귀책 변경 · 배송비 환급"
+            value={`+${won(freightRefund)}`}
+            labelColor="#3C3C3C"
+            fontSize={13.5}
+          />
         )}
       </View>
       <View
@@ -1067,9 +1178,9 @@ function RefundSection(props: {
         </Typography>
         <Typography
           style={{ fontSize: 17, fontWeight: "700", lineHeight: 17, letterSpacing: -0.4 }}
-          className={refund.amount === 0 ? "text-gray62" : "text-ink"}
+          className={totalRefund === 0 ? "text-gray62" : "text-ink"}
         >
-          {won(refund.amount)}
+          {won(totalRefund)}
         </Typography>
       </View>
       {!!methodLabel && (
@@ -1115,13 +1226,12 @@ function RefundSection(props: {
       )}
       <BulletNotes
         style={{ paddingHorizontal: 14, paddingTop: 18, paddingBottom: 26 }}
-        notes={
-          refund.returnDeduction > 0
-            ? [
-                `무료배송으로 받은 주문을 단순 변심으로 반품하면 최초 배송비 ${won(refund.returnDeduction)}이 차감돼요.`,
-              ]
-            : ["환불은 검수 완료 후 영업일 3–5일 안에 결제 수단으로 돌아가요."]
-        }
+        notes={refundNotes({
+          returnFee: returnFeeDeduction,
+          initialFee: refund.returnDeduction,
+          paidFeeRefund: refund.paidFeeRefund,
+          hasAcceptedDispute,
+        })}
       />
     </>
   );

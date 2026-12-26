@@ -3,11 +3,11 @@ import { ClaimDetailResponse, ClaimInspection } from "@/features/order/types/cla
 /**
  * 검수 판정(C10-5 사유 번복 · 귀책 변경 · 교환 번복 결제) — **DEV 빌드 전용 목업**.
  *
- * `inspection`은 back-end main(2026-10-24)에 있지만 개발 서버에 아직 배포되지 않았고, 배포돼도 착불로 보낸 클레임을
- * 브랜드가 번복해야 생기는 상태라 만들기 어렵다. 그래서 실제 클레임 상세 위에 판정을 덧씌워 화면을 확인한다.
+ * 착불로 보낸 클레임을 브랜드가 번복해야 생기는 상태라 만들기 어렵다. 그래서 실제 클레임 상세 위에 판정을 덧씌워
+ * 화면을 확인한다.
  *
- * 금액은 시안 예시(기본 배송비 3,000원)다 — 반품 사유 번복 = 결제 금액 − 최초 배송비 − 착불 운임,
- * 귀책 변경 = 결제 금액 − 최초 배송비 + (최초 배송비 + 선불 운임), 넘는 몫은 계좌 송금.
+ * 금액은 예시(편도 3,000원)다 — 번복은 고정 금액 주문(반품 배송비 + 최초 배송비 차감 · 교환 왕복 결제), 귀책 변경은
+ * 그 전 주문(차감 없음 + 선불 운임 환급, 원래 결제액을 넘는 몫은 계좌 송금)이다. 서버처럼 `refund.amount`에는 환급이 없다.
  */
 export type DevInspectionMock =
   | "OFF"
@@ -41,7 +41,7 @@ const BASE: Omit<ClaimInspection, "state"> = {
   headline: "",
   explanation: null,
   attachments: [],
-  freight: { collectFreight: 0, prepaidFreightRefund: 0, initialFeeRestored: 0 },
+  freight: { collectFreight: 0, prepaidFreightRefund: 0, initialFeeRestored: 0, returnFeeRestored: 0 },
   payment: null,
   refundSplit: null,
 };
@@ -68,12 +68,14 @@ export function applyDevInspectionMock(
   if (mock === "RETURN_OVERTURNED") {
     return {
       ...detail,
-      guide: { ...detail.guide, visible: false },
+      guide: { visible: false, courierPayment: "COLLECT" },
       items: done("사유 변경 · 착불 운임 차감", "ACTIVE"),
       reshipFee: null,
       refund: {
         rejectedAmount: null,
         returnDeduction: FEE,
+        returnFeeDeduction: 0,
+        paidFeeRefund: 0,
         approvedAmount: approved,
         reshipDeduction: 0,
         amount: Math.max(0, approved - FEE * 2),
@@ -85,7 +87,12 @@ export function applyDevInspectionMock(
         state: "REASON_OVERTURNED",
         headline: "반품 사유가 변경되었어요 · 착불 운임과 최초 배송비가 차감돼요",
         explanation: "상품에서 하자가 확인되지 않았고, 주문하신 옵션과 같은 상품이 발송되었어요.",
-        freight: { collectFreight: FEE, prepaidFreightRefund: 0, initialFeeRestored: 0 },
+        freight: {
+          collectFreight: FEE,
+          prepaidFreightRefund: 0,
+          initialFeeRestored: 0,
+          returnFeeRestored: 0,
+        },
       },
     };
   }
@@ -97,10 +104,12 @@ export function applyDevInspectionMock(
       reshipFee: null,
       refund: {
         rejectedAmount: null,
-        returnDeduction: FEE,
+        returnDeduction: 0,
+        returnFeeDeduction: 0,
+        paidFeeRefund: 0,
         approvedAmount: approved,
         reshipDeduction: 0,
-        amount: approved - FEE + FEE * 2,
+        amount: approved,
         confirmed: true,
         refundMethodLabel: detail.refund?.refundMethodLabel ?? "신한카드 결제 취소",
       },
@@ -110,9 +119,14 @@ export function applyDevInspectionMock(
         resultLabel: "검수 통과",
         state: "FAULT_CHANGED",
         headline: "검수 결과 상품 불량으로 확인되었어요",
-        freight: { collectFreight: 0, prepaidFreightRefund: FEE, initialFeeRestored: FEE },
+        freight: {
+          collectFreight: 0,
+          prepaidFreightRefund: FEE,
+          initialFeeRestored: FEE,
+          returnFeeRestored: 0,
+        },
         refundSplit: {
-          pgCancel: FEE,
+          pgCancel: 0,
           bankTransfer: FEE,
           bankTransferStatus: "송금 대기",
           bankTransferRefundTaskId: null,
@@ -125,7 +139,7 @@ export function applyDevInspectionMock(
 
   return {
     ...detail,
-    guide: { ...detail.guide, visible: false },
+    guide: { visible: false, courierPayment: "COLLECT" },
     items: detail.items.map(item => ({
       ...item,
       statusLabel: isPaid ? "재발송 준비" : "교환 보류",
@@ -140,7 +154,7 @@ export function applyDevInspectionMock(
       state: "OVERTURN_PAYMENT_PENDING",
       headline: "교환 사유가 변경되었어요",
       explanation: "주문하신 옵션과 같은 상품이 발송되었고, 상품에서 하자가 확인되지 않았어요.",
-      freight: { collectFreight: FEE, prepaidFreightRefund: 0, initialFeeRestored: 0 },
+      freight: { collectFreight: FEE, prepaidFreightRefund: 0, initialFeeRestored: 0, returnFeeRestored: 0 },
       payment: {
         reshipFee: FEE,
         collectFreight: FEE,

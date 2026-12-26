@@ -5,8 +5,7 @@ import Typography from "@/common/components/Typography/Typography";
 /**
  * 구분 / 내용 2열 표 — 상세정보 탭의 요약 표와 판매자 정보 탭의 상품 고시가 함께 쓴다.
  *
- * 받은 행을 그대로 그린다 — 고시 항목의 한글 이름 · 순서는 `constants/productNotice.ts`가 정한다
- * (서버는 영문 키로 준다).
+ * 받은 행을 그대로 그린다 — 고시 항목의 이름 · 순서는 품목 양식마다 달라 서버(`productNoticeItems`)가 정한다.
  *
  * **모서리를 둥글리지 않는다.** 표는 카드가 아니라 문서의 일부이고, 반경이 들어가면 위아래
  * 본문과 분리된 별개의 블록처럼 떠 보인다.
@@ -18,6 +17,7 @@ import Typography from "@/common/components/Typography/Typography";
  */
 export interface NoticeRow {
   key: string;
+  label: string;
   value: string;
 }
 
@@ -83,7 +83,7 @@ export default function ProductNoticeTable(props: ProductNoticeTableProps) {
               style={{ fontSize, fontWeight: "500", lineHeight }}
               className={isSpec ? "text-ink" : "text-ink76"}
             >
-              {row.key}
+              {row.label}
             </Typography>
           </View>
 

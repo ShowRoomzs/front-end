@@ -3,25 +3,58 @@ import { Image, View } from "react-native";
 import Svg, { Path } from "react-native-svg";
 
 import Typography from "@/common/components/Typography/Typography";
-import { ClaimInspection } from "@/features/order/types/claim";
+import { ClaimDetailResponse, ClaimInspection } from "@/features/order/types/claim";
+import { exchangeFeeLabel, joinFees, resolveFreightRefund } from "@/features/order/utils/claimFee";
 import { formatDueDate, won } from "@/features/order/utils/orderFormat";
 
 /**
  * C10-5 검수 판정 블록(1021 기-17 · 18 · 93 【잠정】) — 상품 아래, 「상품 다시 받기」 자리에 온다.
  *
- * - 반품 사유 번복(1b): 분홍 안내 + 브랜드 설명 · 증빙 사진. 착불로 보냈으면 브랜드가 낸 착불 운임과 최초 배송비를
+ * - 반품 사유 번복(1b): 분홍 안내 + 브랜드 설명 · 증빙 사진. 반품 배송비(그 전 주문은 착불 운임)와 최초 배송비를
  *   환불액에서 뺀다 — 금액 줄은 환불 정보가 그린다.
- * - 반품 귀책 변경(1b): 회색 확인 박스. 선불 운임과 차감했던 최초 배송비를 환불에 더한다.
- * - 교환 사유 번복(1c): 분홍 안내 + 브랜드 설명 + 금액 3줄 + 결제 기한. 결제 수단 · 버튼은 반려 재발송비와 같은
+ * - 귀책 변경(1b): 회색 확인 박스. 빼려던 배송비를 빼지 않고, 고객이 이미 낸 돈(선불 운임 · 교환 배송비)은 돌려준다.
+ * - 교환 사유 번복(1c): 분홍 안내 + 브랜드 설명 + 금액 줄 + 결제 기한. 결제 수단 · 버튼은 반려 재발송비와 같은
  *   것을 화면이 아래에 붙인다(결제 API도 같다).
  *
+ * 고정 금액 주문인지는 귀책이 고객으로 바뀐 뒤의 `guide.courierPayment`로 안다 — 그때도 착불이면 고정 금액이다.
  * 문구는 시안 그대로이고 금액만 서버 값이다. 브랜드가 쓴 문장은 출처(「○○의 설명」)를 밝혀 본문과 분리한다.
  */
 interface ClaimInspectionBlockProps {
+  detail: ClaimDetailResponse;
   inspection: ClaimInspection;
   brandName: string;
-  /** 환불액에서 뺀 최초 배송비(환불 정보의 `returnDeduction`) — 사유 번복 문장에 금액을 적는다 */
-  initialFee?: number;
+}
+
+/** 귀책 변경 문장 — 0원인 항목은 말하지 않는다. 금액은 서버 값이다 */
+function faultChangedText(detail: ClaimDetailResponse, inspection: ClaimInspection) {
+  const { freight } = inspection;
+  const intro = "단순 변심으로 신청하셨지만 브랜드 귀책으로 바뀌었어요.";
+  const prepaid = joinFees([{ label: "보내실 때 낸 선불 운임", amount: freight.prepaidFreightRefund }], won);
+  const restored = joinFees(
+    [
+      { label: "반품 배송비", amount: freight.returnFeeRestored },
+      { label: "최초 배송비", amount: freight.initialFeeRestored },
+    ],
+    won
+  );
+  // 이미 환불이 나간 뒤(이의 인용)면 뺐던 배송비까지 환급에 들어 있다 — 검수 중이면 빼지 않는 것으로 끝난다
+  const isRestoredAsRefund = resolveFreightRefund(detail) > freight.prepaidFreightRefund;
+  const exchangePayment = detail.type === "EXCHANGE" ? detail.exchangePayment : null;
+  const isExchangeFeeReturned =
+    !!exchangePayment && exchangePayment.reshipFee > 0 && exchangePayment.paidAmount === 0;
+
+  return [
+    intro,
+    prepaid ? `${prepaid}을 돌려드려요.` : null,
+    restored
+      ? `${isRestoredAsRefund ? "차감했던 " : ""}${restored}${isRestoredAsRefund ? "을 돌려드려요." : "은 빼지 않아요."}`
+      : null,
+    isExchangeFeeReturned
+      ? `결제하신 배송비 ${won(exchangePayment.reshipFee)}은 결제 취소로 돌려드려요.`
+      : null,
+  ]
+    .filter(Boolean)
+    .join(" ");
 }
 
 function Strong(props: { children: string }) {
@@ -94,6 +127,16 @@ export function FeeLine(props: { label: string; value: string }) {
   );
 }
 
+/** 반려 이의를 확인하는 동안 — 결제 기한이 멈췄다. 서버의 `dueDate`는 멈추기 전 값이라 적지 않는다 */
+export function DeadlinePausedNote() {
+  return (
+    <Typography style={{ fontSize: 12.5, lineHeight: 20 }} className="mx-14 mt-12 text-ink76">
+      이의를 확인하는 동안 결제 기한이 멈춰 있어요. 확인이 끝나면 멈춘 날수만큼 늘어나고, 지금 결제하셔도
+      돼요.
+    </Typography>
+  );
+}
+
 /** 결제 금액 합계 줄 — 위 금액 줄들과 0.5px 선으로 가른다 */
 export function FeeTotalLine(props: { value: string }) {
   return (
@@ -115,9 +158,9 @@ export function FeeTotalLine(props: { value: string }) {
 }
 
 export default function ClaimInspectionBlock(props: ClaimInspectionBlockProps) {
-  const { inspection, brandName, initialFee = 0 } = props;
-  const initialFeeText = initialFee > 0 ? `최초 배송비 ${won(initialFee)}` : "최초 배송비";
+  const { detail, inspection, brandName } = props;
   const { freight, payment } = inspection;
+  const isFixedFee = detail.guide.courierPayment === "COLLECT";
 
   if (inspection.state === "FAULT_CHANGED") {
     return (
@@ -139,24 +182,20 @@ export default function ClaimInspectionBlock(props: ClaimInspectionBlockProps) {
             검수 결과 상품 불량으로 확인되었어요
           </Typography>
           <Typography style={{ fontSize: 12.5, lineHeight: 20, marginTop: 4 }} className="text-ink76">
-            단순 변심으로 신청하셨지만 브랜드 귀책으로 바뀌어, 보내실 때 낸{" "}
-            <Typography style={{ fontSize: 12.5, fontWeight: "600", lineHeight: 20 }} className="text-ink76">
-              {`선불 운임(기본 배송비) ${won(freight.prepaidFreightRefund)}`}
-            </Typography>
-            과 차감했던{" "}
-            <Typography style={{ fontSize: 12.5, fontWeight: "600", lineHeight: 20 }} className="text-ink76">
-              {`최초 배송비 ${won(freight.initialFeeRestored)}`}
-            </Typography>
-            을 환불에 더해 돌려드려요.
+            {faultChangedText(detail, inspection)}
           </Typography>
         </View>
       </View>
     );
   }
 
-  if (inspection.state === "OVERTURN_PAYMENT_PENDING" && payment) {
+  // 교환 사유 번복 — 결제를 마치면 서버 상태가 REASON_OVERTURNED로 바뀌므로 청구가 있는지로 가른다
+  if (payment) {
     const isPending = payment.status === "PENDING";
-    const hasCollect = payment.collectFreight > 0;
+    // 고정 금액 주문은 왕복 한 금액(교환 배송비)이고, 그 전 주문은 재발송 편도와 착불 운임을 나눠 적는다
+    const hasCollect = !isFixedFee && payment.collectFreight > 0;
+    const feeLabel = exchangeFeeLabel(detail.guide.courierPayment);
+    const isPaused = detail.reshipFee?.deadlinePaused ?? false;
 
     return (
       <View>
@@ -167,7 +206,7 @@ export default function ClaimInspectionBlock(props: ClaimInspectionBlockProps) {
               <Strong>
                 {hasCollect
                   ? `재발송 배송비와 착불 운임 ${won(payment.total)}`
-                  : `재발송 배송비 ${won(payment.total)}`}
+                  : `${feeLabel} ${won(payment.total)}`}
               </Strong>
               을 결제해야 새 상품이 발송됩니다.
               {hasCollect
@@ -189,12 +228,16 @@ export default function ClaimInspectionBlock(props: ClaimInspectionBlockProps) {
         />
         {isPending && (
           <>
-            <FeeLine label="재발송 배송비" value={won(payment.reshipFee)} />
+            <FeeLine
+              label={isFixedFee ? `${feeLabel} (왕복)` : feeLabel}
+              value={won(hasCollect ? payment.reshipFee : payment.total)}
+            />
             {hasCollect && (
               <FeeLine label="착불 운임 (브랜드가 낸 회수 운임)" value={won(payment.collectFreight)} />
             )}
             <FeeTotalLine value={won(payment.total)} />
-            {!!payment.dueDate && (
+            {isPaused && <DeadlinePausedNote />}
+            {!isPaused && !!payment.dueDate && (
               <Typography style={{ fontSize: 12.5, lineHeight: 20 }} className="mx-14 mt-12 text-ink76">
                 <Typography
                   style={{ fontSize: 12.5, fontWeight: "600", lineHeight: 20 }}
@@ -213,16 +256,26 @@ export default function ClaimInspectionBlock(props: ClaimInspectionBlockProps) {
     );
   }
 
-  // 반품 사유 번복 — 착불 운임이 없으면(선불로 보냈으면) 최초 배송비만 말한다
+  // 반품 사유 번복 — 0원인 항목은 말하지 않는다
+  const deducted = joinFees(
+    [
+      { label: isFixedFee ? "반품 배송비" : "착불 운임", amount: freight.collectFreight },
+      { label: "최초 배송비", amount: detail.refund?.returnDeduction ?? 0 },
+    ],
+    won
+  );
+  const collectReason =
+    !isFixedFee && freight.collectFreight > 0
+      ? "불량 · 오배송으로 신청해 착불로 보내셨기 때문에, 브랜드가 낸 회수 운임을 함께 부담해요. "
+      : "";
+
   return (
     <View>
       <NoticeBox title="반품 사유가 변경되었어요">
         <Typography style={{ fontSize: 13, lineHeight: 21.45, marginTop: 9 }} className="text-ink76">
-          {freight.collectFreight > 0
-            ? "브랜드 검수 결과 단순 변심으로 확인되었어요. 불량 · 오배송으로 신청해 착불로 보내셨기 때문에, 브랜드가 낸 "
-            : `브랜드 검수 결과 단순 변심으로 확인되었어요. ${initialFeeText}을 환불액에서 빼고 돌려드려요.`}
-          {freight.collectFreight > 0 && <Strong>{`착불 운임 ${won(freight.collectFreight)}`}</Strong>}
-          {freight.collectFreight > 0 ? `과 ${initialFeeText}을 환불액에서 빼고 돌려드려요.` : ""}
+          {`브랜드 검수 결과 단순 변심으로 확인되었어요. ${collectReason}`}
+          {!!deducted && <Strong>{deducted}</Strong>}
+          {deducted ? "을 환불액에서 빼고 돌려드려요." : ""}
         </Typography>
       </NoticeBox>
       <ExplanationBox

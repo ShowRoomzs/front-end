@@ -13,7 +13,7 @@ import { ClaimPaymentStatus, PaymentMethods, PaymentSelection, PaymentWindow } f
 
 export type ClaimType = ClaimTypeCode;
 
-/** 고객 귀책이면 배송비가 생기고 반송은 선불, 브랜드 귀책이면 0원 · 착불 */
+/** 고객 귀책이면 배송비가 생기고 브랜드 귀책이면 0원 — 반송 방법은 `courierPayment`가 따로 말한다 */
 export type ClaimFeeBearer = "CONSUMER" | "SELLER";
 
 export type ClaimReasonCode =
@@ -21,9 +21,14 @@ export type ClaimReasonCode =
   | "ORDER_MISTAKE"
   | "SIZE_MISMATCH"
   | "DAMAGED_OR_DEFECTIVE"
-  | "WRONG_OR_LATE_DELIVERY";
+  | "WRONG_OR_LATE_DELIVERY"
+  /** 기타 · 직접 입력 — 반품 폼에만 있다(고객 귀책) */
+  | "OTHER";
 
-/** 반송 택배비 — 앱이 다루는 돈이 아니라 안내 문구만 갈린다 */
+/**
+ * 반송 택배를 어떻게 보내는가 — 사유와 상관없이 착불(`COLLECT`)이다. 고정 금액 도입 전에 결제한 주문의 고객 귀책만
+ * 선불(`PREPAID`)이다.
+ */
 export type CourierPayment = "PREPAID" | "COLLECT";
 
 export type DeliveryCarrierCode =
@@ -120,23 +125,26 @@ export interface ClaimFormResponse {
   items: Array<ClaimFormItem>;
   reasons: Array<ClaimFormReason>;
   carriers: Array<ClaimFormCarrier>;
+  /** 받았던 택배사 — 회수 송장 택배사의 기본값. 송장 없이 배송완료된 주문이면 null */
+  receivedCarrier: ClaimFormCarrier | null;
   returnTo: ClaimReturnTo;
   reshipTo: ClaimReshipTo | null;
   fees: {
-    /** 반품 = 환불액에서 빼는 최초 배송비(무료배송 주문만) · 교환 = 요청 때 결제하는 재발송비 */
+    /** 합계 — 반품 = 환불액에서 빼는 `returnFee` + 최초 배송비(전량 반품 기준) · 교환 = 요청 때 결제하는 배송비 */
     consumerFault: number;
     sellerFault: number;
-    /**
-     * [반품 · 무료배송 주문] 일부 반품 판정 재료(1021 기-18) — 그 밖은 null.
-     * 개발 서버 미배포(2026-10-24)라 없을 수 있다 — 없으면 `consumerFault`를 그대로 쓴다.
-     */
-    deductionRule?: ClaimDeductionRule | null;
+    /** [반품 · 무료배송 주문] 최초 배송비의 일부 반품 판정 재료(1021 기-18) — 그 밖은 null */
+    deductionRule: ClaimDeductionRule | null;
+    /** [반품] 반품 배송비 — 수량과 무관한 고정 금액. 고정 금액 도입 전 주문은 0 · 교환이면 null */
+    returnFee: number | null;
+    /** [반품] 남은 상품을 전부 반품하면 함께 돌려주는 최초 결제 배송비 — 없으면 0 · 교환이면 null */
+    fullReturnShippingRefund: number | null;
   };
   courierPayment: {
     consumerFault: CourierPayment;
     sellerFault: CourierPayment;
   };
-  /** 열린 결제수단 — 고객 귀책 교환의 재발송비 결제에 고른다. 교환 폼만 · 반품 폼은 null */
+  /** 열린 결제수단 — 고객 귀책 교환의 배송비 결제에 고른다. 교환 폼만 · 반품 폼은 null */
   paymentMethods: PaymentMethods | null;
   /** 「신한카드 결제 취소」 */
   refundMethodLabel: string | null;
@@ -192,6 +200,8 @@ export interface WithdrawClaimResponse {
 
 export type UserClaimPhase =
   | "PAYMENT_PENDING"
+  /** 교환 사유 번복 — 배송비 결제를 기다린다 */
+  | "OVERTURN_PAYMENT_PENDING"
   | "REQUESTED"
   | "COLLECTING"
   | "INSPECTING"
@@ -286,12 +296,18 @@ export interface ClaimInfo {
 export interface ClaimRefund {
   /** 반려 상품 금액 — 환불에서 빠진다(취소선) */
   rejectedAmount: number | null;
+  /** 최초 배송비 차감 — 무료배송으로 받은 주문만 */
   returnDeduction: number;
+  /** 반품 배송비 차감 — 고정 금액 도입 전 주문은 0 */
+  returnFeeDeduction: number;
+  /** 함께 돌려주는 최초 결제 배송비 — 주문 상품이 모두 취소 · 반품될 때. 없으면 0 */
+  paidFeeRefund: number;
   approvedAmount: number;
   /** 반려 상품 재발송 배송비 차감 — 착불 운임은 `collectFreightDeduction`으로 따로 온다 */
   reshipDeduction: number;
   /** 착불로 보냈다가 반려된 상품의 착불 운임 차감(1021 기-93) — 없으면 0 */
   collectFreightDeduction?: number;
+  /** 귀책 변경 운임 환급은 들어 있지 않다 — 따로 환불된다(`resolveFreightRefund`) */
   amount: number;
   /** false면 「환불 예정 금액」, true면 「환불 금액」 */
   confirmed: boolean;
@@ -299,6 +315,7 @@ export interface ClaimRefund {
 }
 
 export interface ClaimExchangePayment {
+  /** 요청 때 낸 배송비 — 고정 금액 주문은 왕복, 그 전 주문은 재발송 편도. 브랜드 귀책이면 0 */
   reshipFee: number;
   paidAmount: number;
   /** 「신한카드」 · 결제가 없었으면 「결제 없음」 */
@@ -318,6 +335,8 @@ export interface ClaimReshipFee {
   dueDate: string | null;
   /** 결제 기한이 지났다(PAYABLE일 때만 참) — 기한이 지나도 결제는 된다 */
   overdue: boolean;
+  /** 반려 이의를 확인하는 동안 결제 기한이 멈췄다 — `dueDate`는 멈추기 전 값이다. 멈춘 동안에도 결제는 된다 */
+  deadlinePaused: boolean;
   settledAt: string | null;
   methodLabel: string | null;
   storage: {
@@ -326,8 +345,8 @@ export interface ClaimReshipFee {
     phase: "NOTICE_PENDING" | "STORING" | "EXPIRED";
   } | null;
   /**
-   * 착불 운임 — 착불(불량 · 오배송)로 신청했다가 검수에서 반려 · 사유 번복되면 브랜드가 낸 착불 운임을 소비자가 낸다
-   * (1021 기-93). 전체 반려는 재발송 배송비와 합쳐 결제, 일부 반려는 환불액에서 함께 차감한다. 없으면 0 · WAITING이면 null.
+   * 착불 운임 — 착불로 보낸 상품이 검수에서 반려 · 사유 번복되면 브랜드가 낸 회수 운임을 소비자가 낸다(1021 기-93 ·
+   * 검수 반려 왕복 = 소비자 부담). 전체 반려는 재발송 배송비와 합쳐 결제, 일부 반려는 환불액에서 함께 차감한다. 없으면 0 · WAITING이면 null.
    * **`amount`에 이미 들어 있다** — 더하지 않는다.
    */
   collectFreight?: number | null;
@@ -338,9 +357,9 @@ export type ClaimInspectionResult = "PASSED" | "REASON_OVERTURNED" | "REJECTED";
 
 /**
  * 검수 판정 블록의 화면 분기(back-end `UserClaimDto.Inspection.state`).
- * - REASON_OVERTURNED 반품 사유 번복 — 착불 운임 · 최초 배송비를 환불액에서 뺀다
- * - FAULT_CHANGED 판매자 귀책으로 변경 — 선불 운임과 차감했던 최초 배송비를 환불에 더한다
- * - OVERTURN_PAYMENT_PENDING 교환 사유 번복 — 재발송 배송비 + 착불 운임을 결제해야 새 상품이 나간다
+ * - REASON_OVERTURNED 사유 번복 — 반품은 회수 운임 · 최초 배송비를 환불액에서 뺀다. 교환은 결제를 마친 뒤 이 값이 된다
+ * - FAULT_CHANGED 판매자 귀책으로 변경 — 배송비 차감을 되돌리고, 선불로 보냈으면 그 운임을 돌려준다
+ * - OVERTURN_PAYMENT_PENDING 교환 사유 번복 — 배송비(재발송 + 회수)를 결제해야 새 상품이 나간다
  */
 export type ClaimInspectionState = "REASON_OVERTURNED" | "FAULT_CHANGED" | "OVERTURN_PAYMENT_PENDING";
 
@@ -356,16 +375,18 @@ export interface ClaimInspection {
   explanation: string | null;
   /** 브랜드 증빙 사진 — 사유 번복만, 없으면 [] */
   attachments: Array<string>;
-  /** 운임 — 전부 그 상품의 기본 배송비(편도) 정액 */
+  /** 운임 · 배송비 — 전부 정액 */
   freight: {
     /** 착불 운임 — 사유 번복으로 소비자 부담 */
     collectFreight: number;
-    /** 선불 운임 환급 — 귀책 변경 */
+    /** 선불 운임 환급 — 귀책 변경. 착불로 보낸 주문은 0 */
     prepaidFreightRefund: number;
     /** 차감했던 최초 배송비 환원 — 귀책 변경 */
     initialFeeRestored: number;
+    /** 차감했던 반품 배송비 환원 — 귀책 변경 */
+    returnFeeRestored: number;
   };
-  /** 교환 사유 번복 결제 — 결제는 재발송 배송비 결제와 같은 API */
+  /** 교환 사유 번복 결제 — 결제는 재발송 배송비 결제와 같은 API. 기한 멈춤은 상세의 `reshipFee`에만 있다 */
   payment: {
     reshipFee: number;
     collectFreight: number;
@@ -404,7 +425,6 @@ export interface ClaimDetailResponse {
   reshipFee: ClaimReshipFee | null;
   /**
    * 검수 판정 — 사유 번복 · 귀책 변경이 있었을 때만(1021 설계서 4-4 · C10-5).
-   * 2026-10-24 BE main에 생겼고 개발 서버 미배포라 없을 수 있다.
    */
   inspection?: ClaimInspection | null;
 }

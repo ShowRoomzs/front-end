@@ -71,6 +71,11 @@ export default function ClaimInvoiceView() {
     sheetProps: { enableDynamicSizing: true, snapPoints: undefined },
   });
 
+  // 선택지에서 빠진 택배사(일양로지스)로 이미 등록된 송장을 고칠 때는 상세의 이름을 쓴다
+  const registered = detail?.info.collectionInvoice;
+  const carrierLabel =
+    carriers.find(item => item.code === carrier)?.label ??
+    (registered?.carrier === carrier ? registered?.carrierLabel : undefined);
   const canSubmit = !!carrier && trackingNumber.trim().length > 0;
 
   const handleSubmit = useCallback(async () => {
@@ -96,6 +101,16 @@ export default function ClaimInvoiceView() {
   }, [canSubmit, carrier, claimId, isSubmitting, navigation, trackingNumber]);
 
   const returnLines = returnToLines(detail?.info.returnTo, " / ");
+  const courierNote = (() => {
+    switch (detail?.guide.courierPayment) {
+      case "COLLECT":
+        return "받았던 택배사에 착불로 접수해 주세요. 상자에 현금은 넣지 마세요.";
+      case "PREPAID":
+        return "반송 택배비는 택배사에 직접 결제해 주세요. 상자에 현금은 넣지 마세요.";
+      default:
+        return "상자에 현금은 넣지 마세요.";
+    }
+  })();
 
   return (
     <KeyboardAvoidingView
@@ -111,7 +126,7 @@ export default function ClaimInvoiceView() {
             <FieldTitle label="택배사" />
             <View style={{ marginTop: 9 }}>
               <SelectField
-                value={carriers.find(item => item.code === carrier)?.label}
+                value={carrierLabel}
                 placeholder="택배사를 선택해 주세요"
                 onPress={openCarrierSheet}
               />
@@ -172,7 +187,7 @@ export default function ClaimInvoiceView() {
               notes={[
                 "보내신 상품의 운송장 정보를 입력해 주세요. 입력하면 회수 상황이 자동으로 업데이트돼요.",
                 "택배사에서 배송 완료가 되어도 브랜드 입고·검수까지 1~3일이 더 걸릴 수 있어요.",
-                "반송 택배비는 택배사에 직접 결제해 주세요. 상자에 현금은 넣지 마세요.",
+                courierNote,
               ]}
               style={{ gap: 6 }}
             />

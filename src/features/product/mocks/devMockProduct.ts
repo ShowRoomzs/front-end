@@ -58,6 +58,8 @@ const DETAIL: ProductDetail = {
     remoteAreaSurcharge: 3000,
     returnFee: 3000,
     exchangeFee: 6000,
+    openedWithdrawalRestricted: false,
+    withdrawalRestrictionNotice: null,
   },
   description:
     "<p>DEV 목업 상품의 상세 설명입니다.</p>" +
@@ -68,6 +70,11 @@ const DETAIL: ProductDetail = {
     mainSpecs: "모든 피부",
     expirationPeriod: "제조일로부터 36개월",
   },
+  productNoticeItems: [
+    { key: "capacityWeight", label: "용량 · 중량", value: "15g" },
+    { key: "mainSpecs", label: "제품 주요 사양", value: "모든 피부" },
+    { key: "expirationPeriod", label: "사용기한 · 개봉 후 사용기간", value: "제조일로부터 36개월" },
+  ],
   optionGroups: [
     {
       optionGroupId: DEV_MOCK_VARIANT_IDS[0],

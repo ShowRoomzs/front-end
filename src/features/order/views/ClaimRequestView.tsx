@@ -59,6 +59,12 @@ import {
   paymentSelectionLabel,
   toSubmittedSelection,
 } from "@/features/order/types/payment";
+import {
+  courierGuideLine,
+  exchangeFeeLabel,
+  receivedCarrierLabel,
+  resolveConsumerFee,
+} from "@/features/order/utils/claimFee";
 import { copyToClipboard } from "@/features/order/utils/copyToClipboard";
 import {
   optionWithQuantity,
@@ -77,10 +83,11 @@ import {
  * 요청만 먼저 접수하고, 기한(7일) 안에 넣지 않으면 자동 취소된다. 「수거 요청」을 선택지로 두면
  * 기사님을 기다리는데 아무도 오지 않는 사고가 난다 — 그래서 하나뿐이어도 **선택된 상태로** 보여준다.
  *
- * 사유를 고르는 순간 아래가 함께 바뀐다 — 상세 내용(브랜드 귀책 · 필수) · 사진(선택) · 택배비 안내
- * (고객 귀책 = 선불 / 브랜드 귀책 = 착불) · 금액(차감 · 재발송비). 사유·택배사·금액은 서버가 내린다.
+ * 사유를 고르는 순간 아래가 함께 바뀐다 — 상세 내용(브랜드 귀책 · 필수) · 사진(선택) · 택배비 안내 · 금액.
+ * 사유·택배사·금액·선불/착불은 서버가 내린다. 회수는 받았던 택배사로 **착불**이고, 고정 금액 도입 전에 결제한
+ * 주문의 고객 귀책만 선불이다(`utils/claimFee`).
  *
- * 교환은 고객 귀책이면 재발송 배송비를 **요청할 때 결제**한다 — 결제가 확정돼야 접수된다.
+ * 교환은 고객 귀책이면 교환 배송비를 **요청할 때 결제**한다 — 결제가 확정돼야 접수된다.
  * 결제창이 실패·취소로 끝나면 이 화면으로 돌아와 토스트를 띄우고 입력 내용은 그대로 둔다.
  *
  * 빠진 항목은 CTA 라벨이 순서대로 알려준다(「반품 사유를 선택해 주세요」).
@@ -131,6 +138,10 @@ export default function ClaimRequestView() {
       return;
     }
     setSelected(new Set(form.items.filter(item => item.preselected).map(item => item.orderProductId)));
+    // 착불 회수는 받았던 택배사로 보낸다 — 고르지 않았으면 그 택배사로 채워 둔다(다른 택배사도 고를 수 있다)
+    if (form.courierPayment.consumerFault === "COLLECT") {
+      setCarrier(prev => prev ?? form.receivedCarrier?.code ?? null);
+    }
   }, [form]);
 
   /** 신청 가능한 항목이 아니면 409 — 돌아가서 주문 상세를 다시 본다 */
@@ -154,9 +165,20 @@ export default function ClaimRequestView() {
     [form?.items, selected]
   );
   const sum = selectedItems.reduce((total, item) => total + item.unitPrice * item.claimableQuantity, 0);
-  const fee = consumerFault ? resolveConsumerFee(form, sum) : 0;
+  const consumerFee = resolveConsumerFee(form, sum);
+  const fee = consumerFault ? consumerFee.total : 0;
+  /** 전부 반품하면 함께 돌려주는 최초 결제 배송비 — 귀책과 상관없다 */
+  const shippingRefund =
+    isReturn && !!form && form.items.length > 0 && selectedItems.length === form.items.length
+      ? (form.fees.fullReturnShippingRefund ?? 0)
+      : 0;
+  const refundAmount = Math.max(0, sum + shippingRefund - fee);
+  /** 고객 귀책도 착불인 주문(고정 금액) — 아니면 종전 규칙(선불 · 재발송 편도)이다 */
+  const consumerCourier = form?.courierPayment.consumerFault ?? "COLLECT";
+  const isCollectOnly = consumerCourier === "COLLECT";
+  const feeLabel = exchangeFeeLabel(consumerCourier);
   /**
-   * 결제가 필요한 교환 — 고객 귀책이고 재발송비가 0보다 크다.
+   * 결제가 필요한 교환 — 고객 귀책이고 배송비가 0보다 크다.
    * 결제수단은 교환 폼의 `paymentMethods`(주문서와 같은 목록)를 쓴다 — 꺼진 수단은 목록에서 빠진다.
    * 값이 없으면(반품 폼 · 구버전 서버) 기본 목록으로 그린다.
    */
@@ -430,11 +452,17 @@ export default function ClaimRequestView() {
     const laterNote = isLater
       ? ` ${form?.invoiceDueDays ?? 7}일 안에 송장을 등록하지 않으면 요청이 취소돼요.`
       : "";
-    const message = isReturn
-      ? `환불 예정 금액 ${won(Math.max(0, sum - fee))}`
-      : (needPay
-          ? `재발송 배송비 ${won(fee)}이 결제돼요. 반송 택배비는 보내실 때 택배사에 직접 결제해 주세요.`
-          : "브랜드 귀책이라 착불로 보내주세요. 배송비는 들지 않아요.") + laterNote;
+    const exchangeMessage = (() => {
+      if (sellerFault) {
+        return "브랜드 귀책이라 착불로 보내주세요. 배송비는 들지 않아요.";
+      }
+      const courier = isCollectOnly
+        ? "받으신 상품은 착불로 보내주세요."
+        : "반송 택배비는 보내실 때 택배사에 직접 결제해 주세요.";
+
+      return needPay ? `${feeLabel} ${won(fee)}이 결제돼요. ${courier}` : courier;
+    })();
+    const message = isReturn ? `환불 예정 금액 ${won(refundAmount)}` : exchangeMessage + laterNote;
 
     showModal({
       title: `${kw}을 요청할까요?`,
@@ -444,7 +472,21 @@ export default function ClaimRequestView() {
         { label: `${kw} 요청하기`, onPress: () => void submit() },
       ],
     });
-  }, [fee, form?.invoiceDueDays, isLater, isReturn, kw, needPay, ready, showModal, submit, sum]);
+  }, [
+    fee,
+    feeLabel,
+    form?.invoiceDueDays,
+    isCollectOnly,
+    isLater,
+    isReturn,
+    kw,
+    needPay,
+    ready,
+    refundAmount,
+    sellerFault,
+    showModal,
+    submit,
+  ]);
 
   if (isLoading || !form) {
     return (
@@ -464,12 +506,19 @@ export default function ClaimRequestView() {
   const allSelected = form.items.length > 0 && selected.size === form.items.length;
   const courierLine = (() => {
     if (!reason) {
-      return "사유를 고르면 선불 · 착불 여부를 알려드려요";
+      return isCollectOnly
+        ? "착불로 보내주세요 · 사유를 고르면 배송비를 알려드려요"
+        : "사유를 고르면 선불 · 착불 여부를 알려드려요";
     }
-    return sellerFault
-      ? "착불로 보내주세요 · 택배비는 브랜드가 부담해요"
-      : "선불로 보내주세요 · 반송 택배비는 택배사에 직접 결제해요";
+    return courierGuideLine({
+      type,
+      payment: sellerFault ? form.courierPayment.sellerFault : consumerCourier,
+      consumerPays: !sellerFault,
+    });
   })();
+  /** 착불로 보내는가 — 고객 귀책도 착불인 주문이거나 브랜드 귀책이다 */
+  const isCollect = isCollectOnly || sellerFault;
+  const carrierName = receivedCarrierLabel(form.receivedCarrier?.label);
   const returnTo = returnToLines(form.returnTo);
   /** 고른 배송지가 있으면 그것, 없으면 원 주문 배송지(폼 기본값) */
   const reshipLines = (() => {
@@ -490,12 +539,18 @@ export default function ClaimRequestView() {
     }
     return null;
   })();
-  const deductionText = (() => {
+  const deductionText = (amount: number) => {
     if (!reason) {
       return "사유 선택 후 계산";
     }
-    return fee > 0 ? `-${won(fee)}` : "0원";
-  })();
+    return consumerFault && amount > 0 ? `-${won(amount)}` : "0원";
+  };
+  const deductionColor = (amount: number) => {
+    if (!reason) {
+      return "#737373";
+    }
+    return consumerFault && amount > 0 ? "#CF3D61" : "#0F0F0F";
+  };
 
   return (
     <KeyboardAvoidingView
@@ -587,8 +642,8 @@ export default function ClaimRequestView() {
           <SectionTitle title={`${kw} 사유`} style={{ paddingTop: 20 }} />
           <Typography style={{ fontSize: 12, lineHeight: 19.2 }} className="px-14 pt-8 text-gray45">
             {isReturn
-              ? "단순 변심 · 주문 실수는 최초 배송비가 차감돼요. 검수 결과 사유가 다르면 배송비 부담이 바뀔 수 있어요."
-              : "단순 변심 · 주문 실수는 재발송 배송비를 결제해요. 검수 결과 사유가 다르면 배송비 부담이 바뀔 수 있어요."}
+              ? `단순 변심 · 주문 실수는 ${isCollectOnly ? "반품 배송비" : "최초 배송비"}가 차감돼요. 검수 결과 사유가 다르면 배송비 부담이 바뀔 수 있어요.`
+              : `단순 변심 · 주문 실수는 ${feeLabel}를 결제해요. 검수 결과 사유가 다르면 배송비 부담이 바뀔 수 있어요.`}
           </Typography>
           <View className="px-14 pt-6">
             {form.reasons.map(item => {
@@ -708,13 +763,15 @@ export default function ClaimRequestView() {
               style={{ fontSize: 12.5, lineHeight: 20.6, marginTop: 7, paddingLeft: 28 }}
               className="text-gray45"
             >
-              가까운 택배사에 직접 접수해 아래 주소로 보내주세요. 송장 번호를 입력하면 배송 상황을 자동으로
-              알려드려요.
+              {isCollect
+                ? `${carrierName}에 착불로 접수해 아래 주소로 보내주세요. `
+                : "가까운 택배사에 직접 접수해 아래 주소로 보내주세요. "}
+              송장 번호를 입력하면 배송 상황을 자동으로 알려드려요.
             </Typography>
             <View style={{ marginTop: 12, paddingLeft: 28, gap: 8 }}>
               <SelectField
                 locked={isLater}
-                value={form.carriers.find(item => item.code === carrier)?.label}
+                value={carrierLabelOf(form, carrier)}
                 placeholder="택배사를 선택해 주세요"
                 onPress={openCarrierSheet}
               />
@@ -814,13 +871,26 @@ export default function ClaimRequestView() {
               <SectionTitle title="환불 정보" style={{ paddingTop: 20 }} />
               <View className="px-14 pt-14" style={{ gap: 9 }}>
                 <AmountRow label="결제 금액" value={won(sum)} />
-                <AmountRow
-                  label="최초 배송비 차감"
-                  value={deductionText}
-                  valueColor={deductionColor(!!reason, fee)}
-                />
+                {shippingRefund > 0 && (
+                  <AmountRow label="처음 결제한 배송비 환불" value={`+${won(shippingRefund)}`} />
+                )}
+                {isCollectOnly && (
+                  <AmountRow
+                    label="반품 배송비 차감"
+                    value={deductionText(consumerFee.returnFee)}
+                    valueColor={deductionColor(consumerFee.returnFee)}
+                  />
+                )}
+                {/* 최초 배송비는 무료배송으로 받은 주문에서만 뺀다 — 고정 금액 주문은 해당 없으면 줄을 두지 않는다 */}
+                {(!isCollectOnly || consumerFee.initialFee > 0) && (
+                  <AmountRow
+                    label="최초 배송비 차감"
+                    value={deductionText(consumerFee.initialFee)}
+                    valueColor={deductionColor(consumerFee.initialFee)}
+                  />
+                )}
               </View>
-              <TotalRow label="환불 예정 금액" value={won(Math.max(0, sum - fee))} />
+              <TotalRow label="환불 예정 금액" value={won(refundAmount)} />
               {!!form.refundMethodLabel && (
                 <View className="px-14 pt-10">
                   <AmountRow label="환불 수단" value={form.refundMethodLabel} />
@@ -836,7 +906,9 @@ export default function ClaimRequestView() {
                   notes={[
                     ...returnFeeNotes(form),
                     "함께 받은 사은품도 모두 보내주세요. 빠지면 환불이 늦어질 수 있어요.",
-                    "상자에 현금은 넣지 마세요. 반송 택배비는 택배사에 직접 결제해요.",
+                    isCollectOnly
+                      ? "상자에 현금은 넣지 마세요."
+                      : "상자에 현금은 넣지 마세요. 반송 택배비는 택배사에 직접 결제해요.",
                     "환불은 검수 완료 후 영업일 3–5일 안에 결제 수단으로 돌아가요.",
                   ]}
                 />
@@ -846,7 +918,7 @@ export default function ClaimRequestView() {
             <>
               <SectionTitle title="결제 금액" style={{ paddingTop: 20 }} />
               <View className="px-14 pt-14">
-                <AmountRow label="재발송 배송비" value={!reason ? "사유 선택 후 계산" : won(fee)} />
+                <AmountRow label={feeLabel} value={!reason ? "사유 선택 후 계산" : won(fee)} />
               </View>
               <TotalRow label="결제 금액" value={won(fee)} />
               {needPay ? (
@@ -875,10 +947,7 @@ export default function ClaimRequestView() {
                   fontSize={11.5}
                   style={{ gap: 6 }}
                   notes={[
-                    // 금액이 없으면 「배송비을」이 되지 않게 조사를 함께 고른다
-                    `단순 변심 · 주문 실수로 교환하면 새 상품을 보내는 ${
-                      form.fees.consumerFault > 0 ? `배송비 ${won(form.fees.consumerFault)}을` : "배송비를"
-                    } 요청할 때 결제해요. 반송 택배비는 택배사에 직접 결제해요.`,
+                    exchangeFeeNote(form),
                     "같은 상품의 다른 옵션으로만 교환할 수 있어요. 다른 상품을 원하시면 반품 후 새로 주문해 주세요.",
                     "상자에 현금은 넣지 마세요.",
                   ]}
@@ -932,54 +1001,59 @@ function InfoBlock(props: { label: string; children: ReactNode }) {
   );
 }
 
-/**
- * 고객 귀책 배송비 — 반품은 일부 반품 규칙(1021 기-18)을 따른다.
- *
- * 무료배송 주문은 반품 뒤 **남는 상품액이 무료배송 기준 아래로 떨어질 때만** 최초 배송비를 뺀다.
- * 같은 주문에서 이미 뺐으면 다시 빼지 않는다. 판정 재료(`deductionRule`)가 없으면(유료배송 주문 ·
- * 구버전 서버) 서버가 준 `consumerFault`를 그대로 쓴다 — 신청 때 서버가 `expectedFee`로 다시 검증한다.
- */
-function resolveConsumerFee(form: ClaimFormResponse | undefined, selectedAmount: number) {
-  if (!form) {
-    return 0;
-  }
-  const rule = form.fees.deductionRule;
-
-  if (form.type !== "RETURN" || !rule) {
-    return form.fees.consumerFault;
-  }
-  if (rule.alreadyDeducted) {
-    return 0;
-  }
-  if (rule.freeShippingThreshold === null) {
-    return rule.deductibleFee;
-  }
-  return rule.keptAmount - selectedAmount < rule.freeShippingThreshold ? rule.deductibleFee : 0;
+/** 고른 택배사 이름 — 받았던 택배사가 선택지에서 빠졌으면(일양로지스) 서버가 준 이름을 쓴다 */
+function carrierLabelOf(form: ClaimFormResponse, code: DeliveryCarrierCode | null) {
+  return (
+    form.carriers.find(item => item.code === code)?.label ??
+    (form.receivedCarrier?.code === code ? form.receivedCarrier?.label : undefined)
+  );
 }
 
-/** 반품 안내 첫 줄 — 무료배송 주문만. 기준 금액을 모르면 일부 반품 문장에서 숫자를 뺀다 */
+/** 반품 안내 첫 줄들 — 이 주문에 해당하는 것만. 금액은 전부 서버 값이다 */
 function returnFeeNotes(form: ClaimFormResponse): Array<string> {
-  const rule = form.fees.deductionRule;
-  const fee = rule ? rule.deductibleFee : form.fees.consumerFault;
+  const { deductionRule: rule, returnFee, fullReturnShippingRefund } = form.fees;
+  const isCollectOnly = form.courierPayment.consumerFault === "COLLECT";
+  const initialFee = rule ? rule.deductibleFee : form.fees.consumerFault - (returnFee ?? 0);
+  const notes: Array<string> = [];
 
-  if (fee <= 0) {
-    return [];
+  if (returnFee) {
+    notes.push(
+      `단순 변심 · 주문 실수로 반품하면 반품 배송비 ${won(returnFee)}을 환불액에서 빼고 돌려드려요. ` +
+        "착불로 보내시면 택배사에 따로 내는 돈은 없어요."
+    );
   }
-  const threshold = rule?.freeShippingThreshold;
-  const partial = threshold
-    ? `일부만 반품할 때는 남은 금액이 무료배송 기준(${won(threshold)}) 아래로 내려가면 차감되고, 기준 이상이면 차감되지 않아요.`
-    : "일부만 반품할 때는 남은 금액이 무료배송 기준 아래로 내려가면 차감되고, 기준 이상이면 차감되지 않아요.";
+  if (initialFee > 0) {
+    const threshold = rule?.freeShippingThreshold;
+    const partial = threshold
+      ? `일부만 반품할 때는 남은 금액이 무료배송 기준(${won(threshold)}) 아래로 내려가면 차감되고, 기준 이상이면 차감되지 않아요.`
+      : "일부만 반품할 때는 남은 금액이 무료배송 기준 아래로 내려가면 차감되고, 기준 이상이면 차감되지 않아요.";
 
-  return [
-    `무료배송으로 받은 주문을 단순 변심 · 주문 실수로 반품하면 최초 배송비 ${won(fee)}을 환불액에서 빼고 돌려드려요. ` +
-      `${partial} 반송 택배비는 보내실 때 택배사에 직접 결제해요.`,
-  ];
+    notes.push(
+      `무료배송으로 받은 주문을 단순 변심 · 주문 실수로 반품하면 최초 배송비 ${won(initialFee)}${
+        returnFee ? "도" : "을"
+      } 환불액에서 빼고 돌려드려요. ${partial}${
+        isCollectOnly ? "" : " 반송 택배비는 보내실 때 택배사에 직접 결제해요."
+      }`
+    );
+  }
+  if (fullReturnShippingRefund) {
+    notes.push(
+      `주문한 상품이 모두 취소 · 반품되면 처음 결제한 배송비 ${won(fullReturnShippingRefund)}도 함께 돌려드려요.`
+    );
+  }
+  return notes;
 }
 
-/** 배송비 차감 금액 색 — 차감이 있으면 로즈 텍스트, 사유 전이면 회색 */
-function deductionColor(hasReason: boolean, fee: number) {
-  if (fee > 0) {
-    return "#CF3D61";
+/** 교환 안내 첫 줄 — 금액이 없으면 「배송비을」이 되지 않게 조사를 함께 고른다 */
+function exchangeFeeNote(form: ClaimFormResponse) {
+  const fee = form.fees.consumerFault;
+
+  if (form.courierPayment.consumerFault === "COLLECT") {
+    return `단순 변심 · 주문 실수로 교환하면 ${
+      fee > 0 ? `교환 배송비(왕복) ${won(fee)}을` : "교환 배송비를"
+    } 요청할 때 결제해요. 착불로 보내시면 택배사에 따로 내는 돈은 없어요.`;
   }
-  return hasReason ? "#0F0F0F" : "#737373";
+  return `단순 변심 · 주문 실수로 교환하면 새 상품을 보내는 ${
+    fee > 0 ? `배송비 ${won(fee)}을` : "배송비를"
+  } 요청할 때 결제해요. 반송 택배비는 택배사에 직접 결제해요.`;
 }

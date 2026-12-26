@@ -70,8 +70,10 @@ import {
 } from "@/features/order/types/payment";
 import {
   exchangeFeeLabel,
+  hasAcceptedDispute,
   isConsumerPaying,
   joinFees,
+  resolveExchangePayment,
   resolveFreightRefund,
 } from "@/features/order/utils/claimFee";
 import {
@@ -364,6 +366,7 @@ export default function ClaimDetailView() {
 
   const isExchange = detail.type === "EXCHANGE";
   const kw = isExchange ? "교환" : "반품";
+  const exchangePayment = resolveExchangePayment(detail);
   // 반려되면 검수가 끝난 것이라 완료 일시가 오지 않는다 — 반려 시각을 그 자리에 적어 끝났음을 알린다
   const focused = detail.items.find(item => item.focused) ?? detail.items[0];
   const rejectedAt =
@@ -527,14 +530,14 @@ export default function ClaimDetailView() {
 
           <Band marginTop={14} />
           {!!detail.refund && <RefundSection detail={detail} onPressBankInquiry={handlePressBankInquiry} />}
-          {!detail.refund && !!detail.exchangePayment && (
+          {!detail.refund && !!exchangePayment && (
             <>
               <SectionTitle title="결제 정보" />
               <View className="px-14 pt-14">
                 <AmountRow
                   even
                   label={exchangeFeeLabel(detail.guide.courierPayment)}
-                  value={won(detail.exchangePayment.reshipFee)}
+                  value={won(exchangePayment.reshipFee)}
                   labelColor="#3C3C3C"
                   fontSize={13.5}
                 />
@@ -550,14 +553,14 @@ export default function ClaimDetailView() {
                   style={{ fontSize: 17, fontWeight: "700", lineHeight: 17, letterSpacing: -0.4 }}
                   className="text-ink"
                 >
-                  {won(detail.exchangePayment.paidAmount)}
+                  {won(exchangePayment.paidAmount)}
                 </Typography>
               </View>
               <View className="px-14 pt-9">
                 <AmountRow
                   even
                   label="결제 수단"
-                  value={detail.exchangePayment.methodLabel}
+                  value={exchangePayment.methodLabel}
                   fontSize={12.5}
                   valueColor="#3C3C3C"
                 />
@@ -993,23 +996,32 @@ function exchangeNotes(detail: ClaimDetailResponse): Array<string> {
   const cancelNote = `요청을 철회하거나 검수에서 브랜드 귀책으로 확인되면 ${exchangeFeeLabel(courierPayment)}는 결제 취소돼요.`;
 
   if (courierPayment === "PREPAID") {
+    if (detail.inspection?.payment) {
+      return ["착불로 보내셨기 때문에 브랜드가 낸 회수 운임을 재발송 배송비와 함께 결제해요."];
+    }
     return [
       "반송 택배비는 보내실 때 택배사에 직접 결제해요. 앱에서는 새 상품을 보내는 재발송 배송비만 결제돼요.",
       cancelNote,
     ];
   }
-  return isConsumerPaying(detail)
-    ? ["교환 배송비는 왕복 배송비예요. 착불로 보내시면 택배사에 따로 내는 돈은 없어요.", cancelNote]
-    : ["브랜드 귀책 교환은 배송비가 들지 않아요. 받으신 상품은 착불로 보내주세요."];
+  if (detail.inspection?.payment) {
+    return ["교환 배송비는 왕복 배송비예요."];
+  }
+  if (isConsumerPaying(detail)) {
+    return ["교환 배송비는 왕복 배송비예요. 착불로 보내시면 택배사에 따로 내는 돈은 없어요.", cancelNote];
+  }
+  return (detail.exchangePayment?.reshipFee ?? 0) > 0
+    ? ["결제하신 배송비는 결제 취소로 돌려드려요."]
+    : ["브랜드 귀책 교환은 배송비가 들지 않아요."];
 }
 
 function refundNotes(params: {
   returnFee: number;
   initialFee: number;
   paidFeeRefund: number;
-  hasAcceptedDispute: boolean;
+  isDisputeAccepted: boolean;
 }): Array<string> {
-  const { returnFee, initialFee, paidFeeRefund, hasAcceptedDispute } = params;
+  const { returnFee, initialFee, paidFeeRefund, isDisputeAccepted } = params;
   const deducted = joinFees(
     [
       { label: "반품 배송비", amount: returnFee },
@@ -1019,7 +1031,7 @@ function refundNotes(params: {
   );
   const notes: Array<string> = [];
 
-  if (hasAcceptedDispute) {
+  if (isDisputeAccepted) {
     notes.push("반려 이의가 받아들여진 상품은 따로 환불돼요. 위 금액에는 들어 있지 않아요.");
   }
   if (deducted) {
@@ -1055,9 +1067,9 @@ function RefundSection(props: {
   const freightRefund = resolveFreightRefund(detail);
   const totalRefund = refund.amount + freightRefund;
   // 반려 이의가 받아들여진 상품 — 환불이 따로 나가는데 서버가 그 금액을 내리지 않는다
-  const hasAcceptedDispute = detail.items.some(item => !!item.rejection && item.phase === "DONE");
+  const isDisputeAccepted = hasAcceptedDispute(detail);
   // 인용되면 서버가 차감 줄을 0으로 되돌리지만 먼저 나간 환불액은 그대로다 — 그 차이를 한 줄로 적어 합계를 맞춘다
-  const deductedBeforeDispute = hasAcceptedDispute
+  const deductedBeforeDispute = isDisputeAccepted
     ? Math.max(
         0,
         refund.approvedAmount -
@@ -1213,7 +1225,7 @@ function RefundSection(props: {
             )}
           </Typography>
           {split?.bankTransferStatus !== "송금 완료" && (
-            <View style={{ marginTop: 11 }}>
+            <View className="flex-row" style={{ marginTop: 11 }}>
               <OutlineAction
                 label="1:1 문의"
                 height={44}
@@ -1230,7 +1242,7 @@ function RefundSection(props: {
           returnFee: returnFeeDeduction,
           initialFee: refund.returnDeduction,
           paidFeeRefund: refund.paidFeeRefund,
-          hasAcceptedDispute,
+          isDisputeAccepted,
         })}
       />
     </>

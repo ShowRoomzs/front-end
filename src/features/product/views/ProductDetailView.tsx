@@ -42,7 +42,6 @@ import ProductPriceBlock from "@/features/product/components/ProductPriceBlock/P
 import ProductSellerInfo from "@/features/product/components/ProductSellerInfo/ProductSellerInfo";
 import PurchaseBlockedModal from "@/features/product/components/PurchaseBlockedModal/PurchaseBlockedModal";
 import { PRODUCT_OPTION_BOTTOM_SHEET_PROPS } from "@/features/product/constants/optionBottomSheet";
-import { toNoticeRows } from "@/features/product/constants/productNotice";
 import { useGetProductDetail } from "@/features/product/hooks/useGetProductDetail";
 import { productService } from "@/features/product/services/productService";
 import { useProductVariantSelection } from "@/features/product/stores/useProductVariantSelection";
@@ -72,6 +71,8 @@ const SUSPENDED_LINE_HEIGHT = 28;
 
 /** 상세정보 탭 요약 표에 보여줄 고시 항목 수 */
 const SPEC_ROW_COUNT = 5;
+/** 고시가 없는 상품 — 렌더마다 새 배열을 만들지 않게 고정한다 */
+const NO_NOTICE_ROWS: Array<NoticeRow> = [];
 
 type ProductTabId = "info" | "inquiry" | "seller";
 
@@ -348,15 +349,8 @@ export default function ProductDetailView() {
     [commonNavigation, resolvedGroupBuyId]
   );
 
-  const noticeRows = useMemo((): Array<NoticeRow> => {
-    const notice = productDetail?.productNotice;
-
-    if (!notice) {
-      return [];
-    }
-    // 서버는 영문 키(origin · mainSpecs …)로 준다 — 그대로 그리면 표에 영어 필드명이 나온다
-    return toNoticeRows(notice);
-  }, [productDetail?.productNotice]);
+  // 칸 이름 · 순서는 품목 양식마다 다르다 — 앱이 이름을 정하지 않고 서버가 준 줄을 그대로 그린다
+  const noticeRows: Array<NoticeRow> = productDetail?.productNoticeItems ?? NO_NOTICE_ROWS;
 
   /**
    * 상세정보 탭의 요약 표 — 고시 전체에서 **구매 판단에 바로 쓰이는 항목만** 앞에서 다섯 줄.

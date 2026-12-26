@@ -13,8 +13,15 @@ export interface ProductStockStatus {
   isOutOfStockForced: boolean;
 }
 
-/** 상품정보제공고시 — 카테고리마다 항목이 달라 서버가 JSON 객체로 내려준다 */
+/** 상품정보제공고시 원본 — 카테고리마다 항목이 달라 서버가 JSON 객체로 내려준다. 화면은 `ProductNoticeItem`을 그린다 */
 export type ProductNotice = Record<string, string>;
+
+/** 고시 표 한 줄 — 칸 이름 · 순서는 품목 양식(22종)마다 달라 서버가 정한다. 적은 칸만 온다 */
+export interface ProductNoticeItem {
+  key: string;
+  label: string;
+  value: string;
+}
 
 export type DeliveryType = string;
 
@@ -61,12 +68,14 @@ export interface DeliveryInfo {
   jejuSurcharge?: number | null;
   /** 도서산간 추가 배송비(제주 제외) */
   remoteAreaSurcharge: number;
+  /** 단순 변심 반품 배송비(편도) — 모든 브랜드 같은 고정 금액. 환불액에서 뺀다 */
   returnFee: number;
+  /** 단순 변심 교환 배송비(왕복) — 모든 브랜드 같은 고정 금액. 교환을 요청할 때 결제한다 */
   exchangeFee: number;
-  /** 개봉 · 사용 시 청약철회 제한 상품인가(전자상거래법 제17조②) — 구버전 서버는 없다 */
-  openedWithdrawalRestricted?: boolean;
-  /** 청약철회 제한 안내 — 제한 상품이면 브랜드 문구(없으면 서버 기본 문구) · 아니면 null */
-  withdrawalRestrictionNotice?: string | null;
+  /** 개봉 · 사용 시 청약철회 제한 상품인가(전자상거래법 제17조②) */
+  openedWithdrawalRestricted: boolean;
+  /** 청약철회 제한 안내 — 제한 상품이면 서버 고정 문구(화장품이 아니면 「화장품은」이 빠진다) · 아니면 null */
+  withdrawalRestrictionNotice: string | null;
 }
 
 /** 판매자 정보 (전자상거래법 표시 항목) */
@@ -166,6 +175,8 @@ export interface ProductDetail {
   /** 상세정보 탭 본문 HTML */
   description: string;
   productNotice: ProductNotice | null;
+  /** 고시 표에 그릴 줄 — 이 목록을 그대로 그린다(고시가 없으면 빈 목록) */
+  productNoticeItems: Array<ProductNoticeItem>;
   optionGroups: Array<OptionGroup>;
   variants: Array<Variant>;
   sellerInfo: SellerInfo;

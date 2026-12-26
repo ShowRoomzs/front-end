@@ -4,7 +4,12 @@ import Svg, { Path } from "react-native-svg";
 
 import Typography from "@/common/components/Typography/Typography";
 import { ClaimDetailResponse, ClaimInspection } from "@/features/order/types/claim";
-import { exchangeFeeLabel, joinFees, resolveFreightRefund } from "@/features/order/utils/claimFee";
+import {
+  exchangeFeeLabel,
+  hasAcceptedDispute,
+  joinFees,
+  resolveFreightRefund,
+} from "@/features/order/utils/claimFee";
 import { formatDueDate, won } from "@/features/order/utils/orderFormat";
 
 /**
@@ -28,7 +33,9 @@ interface ClaimInspectionBlockProps {
 /** 귀책 변경 문장 — 0원인 항목은 말하지 않는다. 금액은 서버 값이다 */
 function faultChangedText(detail: ClaimDetailResponse, inspection: ClaimInspection) {
   const { freight } = inspection;
-  const intro = "단순 변심으로 신청하셨지만 브랜드 귀책으로 바뀌었어요.";
+  const intro = hasAcceptedDispute(detail)
+    ? "배송비 부담이 브랜드로 바뀌었어요."
+    : "단순 변심으로 신청하셨지만 브랜드 귀책으로 바뀌었어요.";
   const prepaid = joinFees([{ label: "보내실 때 낸 선불 운임", amount: freight.prepaidFreightRefund }], won);
   const restored = joinFees(
     [
@@ -179,7 +186,9 @@ export default function ClaimInspectionBlock(props: ClaimInspectionBlockProps) {
         </Svg>
         <View className="min-w-0 flex-1">
           <Typography style={{ fontSize: 13.5, fontWeight: "600", lineHeight: 20.25 }} className="text-ink">
-            검수 결과 상품 불량으로 확인되었어요
+            {hasAcceptedDispute(detail)
+              ? "반려 이의가 받아들여졌어요"
+              : "검수 결과 상품 불량으로 확인되었어요"}
           </Typography>
           <Typography style={{ fontSize: 12.5, lineHeight: 20, marginTop: 4 }} className="text-ink76">
             {faultChangedText(detail, inspection)}

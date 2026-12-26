@@ -1,5 +1,6 @@
 import {
   ClaimDetailResponse,
+  ClaimExchangePayment,
   ClaimFormResponse,
   ClaimType,
   CourierPayment,
@@ -110,6 +111,30 @@ export function resolveFreightRefund(detail: ClaimDetailResponse) {
   return inspection.refundSplit
     ? inspection.refundSplit.pgCancel + inspection.refundSplit.bankTransfer
     : inspection.freight.prepaidFreightRefund;
+}
+
+/** 반려 이의가 받아들여진 상품이 있는가 — 반려 기록이 남은 채 환불로 끝난 항목이다(서버가 따로 표시하지 않는다) */
+export function hasAcceptedDispute(detail: ClaimDetailResponse) {
+  return detail.items.some(item => !!item.rejection && item.phase === "DONE");
+}
+
+/**
+ * 교환 결제 정보 — 사유 번복 청구가 있으면 그 결제를, 없으면 요청 때 낸 배송비를 그린다. 번복 건은 불량으로 신청해
+ * 요청 때 낸 돈이 0원이라, 그 값을 그리면 6,000원을 낸 뒤에도 「결제 금액 0원」이 된다.
+ */
+export function resolveExchangePayment(detail: ClaimDetailResponse): ClaimExchangePayment | null {
+  const overturn = detail.inspection?.payment;
+
+  if (!detail.exchangePayment || !overturn) {
+    return detail.exchangePayment;
+  }
+  const isPaid = overturn.status === "PAID";
+
+  return {
+    reshipFee: overturn.total,
+    paidAmount: isPaid ? overturn.total : 0,
+    methodLabel: isPaid ? (detail.reshipFee?.methodLabel ?? "결제 완료") : "결제 전",
+  };
 }
 
 /** 「반품 배송비 3,000원과 최초 배송비 3,000원」 — 0원인 항목은 뺀다 */

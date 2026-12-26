@@ -47,6 +47,11 @@ export interface InquiryRequest {
   sanctionAppeal?: boolean;
   /** C10-5 계좌 송금 환급 건 — 유형은 CANCEL_EXCHANGE_RETURN이어야 한다(서버 「환불 계좌 안내」) */
   refundTaskId?: number;
+  /**
+   * C10-5 검수 반려의 이의 제기 — 반려 보류 중인 본인 요청만, 유형은 CANCEL_EXCHANGE_RETURN이어야 한다. 접수되면 서버가
+   * 재발송비 결제 기한을 멈춘다. 답변 전 이의가 있으면 409 `CLAIM_DISPUTE_ALREADY_EXISTS`.
+   */
+  claimId?: number;
 }
 
 export type InquiryHistoryParams = SizeParams & {

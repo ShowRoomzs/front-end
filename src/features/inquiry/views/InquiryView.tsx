@@ -56,8 +56,8 @@ const INITIAL_FORM: InquiryRequest = { type: "", content: "" };
 /** 유형 시트에서 「계정 이용 정지」를 가리키는 값 — 서버 유형은 ACCOUNT이고 소명 여부는 따로 보낸다 */
 const SANCTION_APPEAL_VALUE = "SANCTION_APPEAL";
 const SANCTION_APPEAL_PLACEHOLDER = "정지에 대해 확인이 필요한 내용을 적어주세요.";
-/** 계좌 송금 안내에서 왔을 때의 유형 — 서버가 환급 건과 묶으려면 이 유형이어야 한다 */
-const REFUND_ACCOUNT_TYPE = "CANCEL_EXCHANGE_RETURN";
+/** 계좌 송금 안내 · 반려 이의에서 왔을 때의 유형 — 서버가 환급 건 · 요청과 묶으려면 이 유형이어야 한다 */
+const CLAIM_TYPE = "CANCEL_EXCHANGE_RETURN";
 
 export default function InquiryView() {
   const navigation = useMypageNavigation();
@@ -71,6 +71,8 @@ export default function InquiryView() {
   /** 주문 상세 · 반품·교환 상세에서 열면 그 주문이 연결된 채로 시작한다 */
   const linkedOrderId = params?.orderId;
   const linkedOrderNumber = params?.orderNumber;
+  /** C10-5 검수 반려의 [1:1 문의하기]에서 왔다 */
+  const disputeClaimId = params?.disputeClaimId;
   /** C20 1d — 정지 안내 시트에서 왔다 */
   const suspension = useSuspension();
   const [sanctionAppeal, setSanctionAppeal] = useState(!!params?.sanctionAppeal);
@@ -85,10 +87,13 @@ export default function InquiryView() {
     if (params?.refundTaskId) {
       return {
         ...INITIAL_FORM,
-        type: REFUND_ACCOUNT_TYPE,
+        type: CLAIM_TYPE,
         orderId: linkedOrderId,
         refundTaskId: params.refundTaskId,
       };
+    }
+    if (params?.disputeClaimId) {
+      return { ...INITIAL_FORM, type: CLAIM_TYPE, orderId: linkedOrderId, claimId: params.disputeClaimId };
     }
     return linkedOrderId ? { ...INITIAL_FORM, orderId: linkedOrderId } : INITIAL_FORM;
   });
@@ -174,14 +179,17 @@ export default function InquiryView() {
       setSanctionAppeal(isAppeal);
       // 정지 소명은 주문과 무관하다 — 고른 주문을 풀고 칸을 숨긴다
       setForm(prev =>
-        isAppeal ? { ...prev, type: SANCTION_APPEAL_TYPE, orderId: undefined } : { ...prev, type }
+        isAppeal
+          ? { ...prev, type: SANCTION_APPEAL_TYPE, orderId: undefined, claimId: undefined }
+          : // 다른 유형으로 바꾸면 이의가 아니라 일반 문의다 — 요청 연결을 풀고, 되돌리면 다시 잇는다
+            { ...prev, type, claimId: type === CLAIM_TYPE ? disputeClaimId : undefined }
       );
       if (isAppeal) {
         setSelectedOrder(null);
       }
       closeTypeSheet();
     },
-    [closeTypeSheet]
+    [closeTypeSheet, disputeClaimId]
   );
 
   const { open: openTypeSheet } = useBottomSheet({
@@ -245,8 +253,10 @@ export default function InquiryView() {
       navigation.goBack();
     } catch (error) {
       console.error("[inquiry] 등록 실패", error);
-      // 소명 규칙(정지 아님 · 이미 있음)은 서버 문구가 이유를 말한다
-      if (resolveErrorCode(error)?.startsWith("SANCTION_APPEAL")) {
+      // 소명 · 이의 규칙(정지 아님 · 반려 보류 아님 · 이미 있음)은 서버 문구가 이유를 말한다
+      const code = resolveErrorCode(error);
+
+      if (code?.startsWith("SANCTION_APPEAL") || (form.claimId && code?.startsWith("CLAIM_"))) {
         toast.show(resolveErrorMessage(error, "문의를 등록하지 못했어요"));
         return;
       }
@@ -280,6 +290,11 @@ export default function InquiryView() {
               </Typography>
               <ChevronDownIcon size={14} color="#C7C7C7" />
             </TouchableOpacity>
+            {!!form.claimId && (
+              <Typography style={{ fontSize: 12, lineHeight: 19.2, marginTop: 8 }} className="text-gray45">
+                검수 반려에 대한 이의로 접수돼요. 확인하는 동안 재발송 배송비 결제 기한이 멈춰요.
+              </Typography>
+            )}
           </View>
 
           <View className="px-14 pb-4 pt-16">

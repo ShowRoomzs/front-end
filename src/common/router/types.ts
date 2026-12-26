@@ -153,6 +153,8 @@ export type CommonStackParamList = {
     orderNumber: string;
     /** C10-5 계좌 송금 안내 — 유형 「취소/교환/반품」으로 열고 환급 건을 실어 보낸다 */
     refundTaskId?: number;
+    /** C10-5 검수 반려의 이의 제기 — 유형 「취소/교환/반품」으로 열고 그 요청을 실어 보낸다 */
+    disputeClaimId?: number;
   };
 };
 
@@ -214,6 +216,8 @@ export type MypageStackParamList = {
     sanctionAppeal?: boolean;
     /** C10-5 계좌 송금 안내 — 유형 「취소/교환/반품」으로 열고 환급 건을 실어 보낸다 */
     refundTaskId?: number;
+    /** C10-5 검수 반려의 이의 제기 — 유형 「취소/교환/반품」으로 열고 그 요청을 실어 보낸다 */
+    disputeClaimId?: number;
     /** 주문 상세에서 열면 그 주문이 연결된 채로 시작한다 */
     orderId?: number;
     orderNumber?: string;

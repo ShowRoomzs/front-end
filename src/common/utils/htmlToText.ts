@@ -7,7 +7,7 @@ export function htmlToText(html: string): string {
     .replace(/<br\s*\/?>/gi, "\n")
     .replace(/<\/(p|div|li|h[1-6]|tr)>/gi, "\n")
     .replace(/<li[^>]*>/gi, "· ")
-    .replace(/<[^>]+>/g, "")
+    .replace(/<\/?[a-z][^>]*>/gi, "")
     .replace(/&nbsp;/g, " ")
     .replace(/&amp;/g, "&")
     .replace(/&lt;/g, "<")

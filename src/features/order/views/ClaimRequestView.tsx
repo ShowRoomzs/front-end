@@ -454,7 +454,7 @@ export default function ClaimRequestView() {
       : "";
     const exchangeMessage = (() => {
       if (sellerFault) {
-        return "브랜드 귀책이라 착불로 보내주세요. 배송비는 들지 않아요.";
+        return "브랜드 책임이라 착불로 보내주세요. 배송비는 들지 않아요.";
       }
       const courier = isCollectOnly
         ? "받으신 상품은 착불로 보내주세요."

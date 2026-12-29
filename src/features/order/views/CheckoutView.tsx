@@ -531,7 +531,7 @@ export default function CheckoutView() {
                     </Typography>
                   )}
                   {group.expectedShipDueDate ? " · " : ""}
-                  {group.shipDueText ?? "공구 마감 후 순차 발송 (주말·공휴일 제외)"}
+                  {group.shipDueText ?? "공구 종료 후 순차 발송 (주말·공휴일 제외)"}
                 </Typography>
               ))}
             </View>

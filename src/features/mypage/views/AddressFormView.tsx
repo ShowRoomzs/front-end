@@ -204,9 +204,9 @@ export default function AddressFormView() {
         <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
           <View className="px-14 pt-20">
             <AddressFormField
-              label="받는 분"
+              label="받는 사람"
               value={form.recipientName}
-              placeholder="받는 분 이름을 입력해 주세요"
+              placeholder="받는 사람 이름을 입력해 주세요"
               onChangeText={recipientName => setForm(prev => ({ ...prev, recipientName }))}
               maxLength={64}
             />

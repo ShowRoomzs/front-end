@@ -37,6 +37,7 @@ import PaymentMethodPicker from "@/features/order/components/PaymentMethodPicker
 import PortOnePaymentModal from "@/features/order/components/PortOnePaymentModal/PortOnePaymentModal";
 import { ORDER_QUERY_KEY } from "@/features/order/constants/queryKey";
 import { ClaimPaymentOutcome, useClaimPayment } from "@/features/order/hooks/useClaimPayment";
+import { useGetJudgedDisputes } from "@/features/order/hooks/useGetJudgedDisputes";
 import { useOrderNavigation } from "@/features/order/hooks/useOrderNavigation";
 import { invalidateOrderQueries, useGetClaimDetail } from "@/features/order/hooks/useOrderQueries";
 import {
@@ -148,6 +149,13 @@ export default function ClaimDetailView() {
   const [payment, setPayment] = useState<Partial<PaymentSelection>>({});
   const [isPaying, setIsPaying] = useState(false);
 
+  /** 이의는 한 건에 한 번만(AH-34) — 판정이 끝난 요청의 [1:1 문의하기]는 일반 문의로 연다 */
+  const disputableItems = useMemo(
+    () => (detail?.items ?? []).filter(item => DISPUTABLE_PHASES.includes(item.phase)),
+    [detail]
+  );
+  const { data: judgedDisputes, refetch: refetchJudgedDisputes } = useGetJudgedDisputes(disputableItems);
+
   // 송장 등록 · 배송지 변경 뒤 돌아오면 다시 읽는다
   useFocusEffect(
     useCallback(() => {
@@ -219,6 +227,35 @@ export default function ClaimDetailView() {
     [detail, navigation, refetch, showModal]
   );
 
+  const isOpeningInquiryRef = useRef(false);
+
+  const handlePressInquiry = useCallback(
+    async (item: ClaimDetailItem) => {
+      if (!detail || isOpeningInquiryRef.current) {
+        return;
+      }
+      const isDisputable = DISPUTABLE_PHASES.includes(item.phase);
+
+      let judged = judgedDisputes;
+
+      // 화면을 연 뒤 판정이 났을 수 있어 이의로 열기 직전에 다시 읽는다. 그래도 모르면 이의로 연다 — 처음 내는
+      // 이의를 놓치는 쪽이 더 나쁘다
+      if (isDisputable && !judged?.includes(item.claimId)) {
+        isOpeningInquiryRef.current = true;
+        judged = (await refetchJudgedDisputes()).data;
+        isOpeningInquiryRef.current = false;
+      }
+
+      open(COMMON_ROUTES.INQUIRY_REGISTER, {
+        orderId: detail.orderId,
+        orderNumber: detail.orderNumber,
+        // 반려 보류 중이면 이의 제기다 — 요청을 실어 보내야 서버가 이의로 묶고 결제 기한을 멈춘다
+        disputeClaimId: isDisputable && !judged?.includes(item.claimId) ? item.claimId : undefined,
+      });
+    },
+    [detail, judgedDisputes, open, refetchJudgedDisputes]
+  );
+
   const handleItemAction = useCallback(
     (item: ClaimDetailItem, action: ClaimAction) => {
       if (!detail) {
@@ -238,15 +275,10 @@ export default function ClaimDetailView() {
           open(COMMON_ROUTES.DELIVERY_TRACKING, { reshipClaimId: item.claimId });
           return;
         case "INQUIRY":
-          open(COMMON_ROUTES.INQUIRY_REGISTER, {
-            orderId: detail.orderId,
-            orderNumber: detail.orderNumber,
-            // 반려 보류 중이면 이의 제기다 — 요청을 실어 보내야 서버가 이의로 묶고 결제 기한을 멈춘다
-            disputeClaimId: DISPUTABLE_PHASES.includes(item.phase) ? item.claimId : undefined,
-          });
+          void handlePressInquiry(item);
       }
     },
-    [detail, handlePressWithdraw, navigation, open]
+    [detail, handlePressInquiry, handlePressWithdraw, navigation, open]
   );
 
   const handleChangeReshipAddress = useCallback(() => {
@@ -409,6 +441,9 @@ export default function ClaimDetailView() {
               item={item}
               isExchange={isExchange}
               showDivider={ix > 0}
+              isDisputeJudged={
+                DISPUTABLE_PHASES.includes(item.phase) && !!judgedDisputes?.includes(item.claimId)
+              }
               onPressAction={action => handleItemAction(item, action)}
             />
           ))}
@@ -679,9 +714,10 @@ function ClaimItemBlock(props: {
   item: ClaimDetailItem;
   isExchange: boolean;
   showDivider: boolean;
+  isDisputeJudged: boolean;
   onPressAction: (action: ClaimAction) => void;
 }) {
-  const { item, isExchange, showDivider, onPressAction } = props;
+  const { item, isExchange, showDivider, isDisputeJudged, onPressAction } = props;
 
   return (
     <View>
@@ -725,6 +761,11 @@ function ClaimItemBlock(props: {
             />
           ))}
         </View>
+      )}
+      {isDisputeJudged && (
+        <Typography style={{ fontSize: 12.5, lineHeight: 20, marginTop: 10 }} className="px-14 text-gray45">
+          이의는 한 건에 한 번만 낼 수 있어요. 더 궁금한 점은 1:1 문의로 보내 주세요.
+        </Typography>
       )}
       {!!item.rejection && <RejectionBlock item={item} />}
     </View>
@@ -993,7 +1034,7 @@ function ReshipFeeBlock(props: {
 /** 교환 결제 정보 아래 안내 — 고정 금액 주문은 왕복 배송비를 냈으므로 택배사에 따로 내는 돈이 없다 */
 function exchangeNotes(detail: ClaimDetailResponse): Array<string> {
   const { courierPayment } = detail.guide;
-  const cancelNote = `요청을 철회하거나 검수에서 브랜드 귀책으로 확인되면 ${exchangeFeeLabel(courierPayment)}는 결제 취소돼요.`;
+  const cancelNote = `요청을 철회하거나 검수에서 브랜드 책임으로 확인되면 ${exchangeFeeLabel(courierPayment)}는 결제 취소돼요.`;
 
   if (courierPayment === "PREPAID") {
     if (detail.inspection?.payment) {
@@ -1012,7 +1053,7 @@ function exchangeNotes(detail: ClaimDetailResponse): Array<string> {
   }
   return (detail.exchangePayment?.reshipFee ?? 0) > 0
     ? ["결제하신 배송비는 결제 취소로 돌려드려요."]
-    : ["브랜드 귀책 교환은 배송비가 들지 않아요."];
+    : ["브랜드 책임 교환은 배송비가 들지 않아요."];
 }
 
 function refundNotes(params: {
@@ -1174,7 +1215,7 @@ function RefundSection(props: {
         {freightRefund > 0 && (
           <AmountRow
             even
-            label="귀책 변경 · 배송비 환급"
+            label="책임 변경 · 배송비 환급"
             value={`+${won(freightRefund)}`}
             labelColor="#3C3C3C"
             fontSize={13.5}

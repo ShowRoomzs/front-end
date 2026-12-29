@@ -63,7 +63,7 @@ import {
  * 교환 새 상품 · 반려 상품 재발송도 같은 화면이다(브랜드 → 고객 방향의 새 송장). 주문 날짜 앞
  * 회색 라벨과 상품 아래 안내 한 줄로 어느 배송인지 가른다 — 문구는 서버가 내린다.
  */
-const STAGES = ["배송 시작", "배송중", "배송 완료"];
+const STAGES = ["배송 시작", "배송중", "배송완료"];
 
 /** 배송완료 구간에서 생기는 질문 — 앱 고정(고객센터 FAQ와 동기화되면 그쪽 API로 바꾼다) */
 const LEAD_DAYS_QUESTION = "공동구매 상품은 언제 발송되나요?";
@@ -94,8 +94,8 @@ function buildFaq(shippingLeadDays: number | null | undefined) {
       ? {
           ...faq,
           a: shippingLeadDays
-            ? `공구 마감 후 영업일 ${shippingLeadDays}일 내에 순차 발송돼요. 마감 전에는 송장이 생기지 않습니다.`
-            : "공구 마감 후 상품마다 정해진 영업일 안에 순차 발송돼요. 마감 전에는 송장이 생기지 않습니다.",
+            ? `공구 종료 후 영업일 ${shippingLeadDays}일 내에 순차 발송돼요. 종료 전에는 송장이 생기지 않습니다.`
+            : "공구 종료 후 상품마다 정해진 영업일 안에 순차 발송돼요. 종료 전에는 송장이 생기지 않습니다.",
         }
       : faq
   );
@@ -271,9 +271,9 @@ export default function DeliveryTrackingView() {
                     style={{ fontSize: 12.5, fontWeight: "600", lineHeight: 20 }}
                     className="text-ink76"
                   >
-                    마감 후 일괄 발송
+                    종료 후 일괄 발송
                   </Typography>
-                  돼요. 마감 전에는 송장이 생기지 않습니다.
+                  돼요. 종료 전에는 송장이 생기지 않습니다.
                 </Typography>
               </NoticeBox>
             </>

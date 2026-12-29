@@ -19,7 +19,7 @@ export type DevInspectionMock =
 export const DEV_INSPECTION_RETURN_OPTIONS: Array<{ value: DevInspectionMock; label: string }> = [
   { value: "OFF", label: "실제" },
   { value: "RETURN_OVERTURNED", label: "사유 번복" },
-  { value: "RETURN_FAULT_CHANGED", label: "귀책 변경" },
+  { value: "RETURN_FAULT_CHANGED", label: "책임 변경" },
 ];
 
 export const DEV_INSPECTION_EXCHANGE_OPTIONS: Array<{ value: DevInspectionMock; label: string }> = [
@@ -100,7 +100,7 @@ export function applyDevInspectionMock(
     return {
       ...detail,
       guide: { ...detail.guide, visible: false },
-      items: done("귀책 변경 · 운임 환급", "MUTED"),
+      items: done("책임 변경 · 운임 환급", "MUTED"),
       reshipFee: null,
       refund: {
         rejectedAmount: null,

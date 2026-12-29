@@ -200,8 +200,8 @@ export default function ShowroomDetailView() {
                   <InfoBanner
                     message={
                       showroom.isFollowing
-                        ? "지금은 진행 중인 공구가 없어요. 새 공구가 열리면 알려드려요."
-                        : "지금은 진행 중인 공구가 없어요. 팔로우하면 새 공구가 열릴 때 알려드려요."
+                        ? "지금은 판매 중인 공구가 없어요. 새 공구가 열리면 알려드려요."
+                        : "지금은 판매 중인 공구가 없어요. 팔로우하면 새 공구가 열릴 때 알려드려요."
                     }
                   />
                 </View>
@@ -215,7 +215,7 @@ export default function ShowroomDetailView() {
                       style={{ fontSize: 15, fontWeight: "700", lineHeight: 15, letterSpacing: -0.2 }}
                       className="text-ink"
                     >
-                      진행 중인 공구
+                      판매 중인 공구
                     </Typography>
                   </View>
                   {ongoingGroupBuys.map(item => (

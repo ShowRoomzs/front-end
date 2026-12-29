@@ -30,7 +30,7 @@ function resolveCopy(stall: StallChoiceResponse) {
   switch (stall.state) {
     case "WAITING":
       return {
-        title: "배송 추적이 멈췄습니다",
+        title: "배송 조회가 멈췄어요",
         body: stall.daysUntilOpen
           ? `택배사 정보가 업데이트되지 않고 있어요. ${stall.daysUntilOpen}일 뒤에도 움직이지 않으면 재발송 또는 환불을 선택할 수 있어요.`
           : "택배사 정보가 업데이트되지 않고 있어요. 며칠 더 움직이지 않으면 재발송 또는 환불을 선택할 수 있어요.",
@@ -38,8 +38,8 @@ function resolveCopy(stall: StallChoiceResponse) {
     case "OPEN":
       return {
         title: stall.daysStalled
-          ? `배송 추적이 ${stall.daysStalled}일째 멈춰 있어요`
-          : "배송 추적이 멈춰 있어요",
+          ? `배송 조회가 ${stall.daysStalled}일째 멈춰 있어요`
+          : "배송 조회가 멈춰 있어요",
         body: "받지 못하셨다면 아래에서 원하는 처리를 골라주세요. 요청하면 브랜드에 바로 전달돼요.",
       };
     case "CHOSEN":

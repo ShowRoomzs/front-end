@@ -73,7 +73,7 @@ export function buildNotificationMock(): NotificationListResponse {
     // 백엔드 없음 — 지금 TRACKING_STALLED는 브랜드에게만 간다. 할 일(로즈) 줄은 기한(todoDueAt)이 있어야 그린다
     item(5, {
       type: "MOCK_ORDER_STALL_CHOICE_NEEDED",
-      title: "배리어 크림 50ml 배송 추적이 멈췄어요 · 재발송 또는 환불을 선택해 주세요",
+      title: "배리어 크림 50ml 배송 조회가 멈췄어요 · 재발송 또는 환불을 선택해 주세요",
       emphasis: "배리어 크림 50ml",
       body: "처리 방법 선택 필요",
       todoDueAt: ago(-7 * DAY_MS),

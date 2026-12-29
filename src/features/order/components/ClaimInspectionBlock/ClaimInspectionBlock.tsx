@@ -35,7 +35,7 @@ function faultChangedText(detail: ClaimDetailResponse, inspection: ClaimInspecti
   const { freight } = inspection;
   const intro = hasAcceptedDispute(detail)
     ? "배송비 부담이 브랜드로 바뀌었어요."
-    : "단순 변심으로 신청하셨지만 브랜드 귀책으로 바뀌었어요.";
+    : "단순 변심으로 신청하셨지만 브랜드 책임으로 바뀌었어요.";
   const prepaid = joinFees([{ label: "보내실 때 낸 선불 운임", amount: freight.prepaidFreightRefund }], won);
   const restored = joinFees(
     [

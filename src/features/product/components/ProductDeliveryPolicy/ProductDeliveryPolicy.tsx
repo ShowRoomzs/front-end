@@ -67,7 +67,7 @@ export default function ProductDeliveryPolicy(props: ProductDeliveryPolicyProps)
     { key: "배송", value: shippingLine },
     {
       key: "발송 예정",
-      value: `공구 마감 후 ${delivery.shippingLeadDays}영업일 이내 발송 (주말·공휴일 제외)`,
+      value: `공구 종료 후 ${delivery.shippingLeadDays}영업일 이내 발송 (주말·공휴일 제외)`,
     },
     { key: "교환 · 반품", value: "배송완료 후 7일 이내 주문 내역에서 신청 · 받았던 택배사로 착불 발송" },
     {

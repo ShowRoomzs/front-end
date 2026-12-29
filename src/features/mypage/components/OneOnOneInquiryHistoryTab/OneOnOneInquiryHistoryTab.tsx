@@ -75,7 +75,7 @@ export default function OneOnOneInquiryHistoryTab() {
         title: "문의를 삭제할까요?",
         message: "삭제하면 되돌릴 수 없어요",
         buttons: [
-          { label: "취소", variant: "outline" },
+          { label: "닫기", variant: "outline" },
           {
             label: "삭제하기",
             onPress: async () => {

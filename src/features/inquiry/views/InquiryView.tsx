@@ -292,7 +292,8 @@ export default function InquiryView() {
             </TouchableOpacity>
             {!!form.claimId && (
               <Typography style={{ fontSize: 12, lineHeight: 19.2, marginTop: 8 }} className="text-gray45">
-                검수 반려에 대한 이의로 접수돼요. 확인하는 동안 재발송 배송비 결제 기한이 멈춰요.
+                검수 반려에 대한 이의로 접수돼요. 확인하는 동안 재발송 배송비 결제 기한이 멈춰요. 이의는 한
+                건에 한 번만 낼 수 있어요.
               </Typography>
             )}
           </View>

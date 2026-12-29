@@ -127,7 +127,7 @@ export default function ReportSheetContent(props: ReportSheetContentProps) {
           style={{ fontSize: 15.5, fontWeight: "600", lineHeight: 21.7, paddingBottom: 4 }}
           className="px-20 text-ink"
         >
-          이 게시물을 신고하는 이유
+          신고 사유
         </Typography>
         <Typography
           style={{ fontSize: 12.5, lineHeight: 20, paddingTop: 4, paddingBottom: 12 }}

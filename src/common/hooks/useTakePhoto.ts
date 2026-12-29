@@ -11,7 +11,7 @@ export function useTakePhoto() {
       if (!permission.canAskAgain) {
         if (Platform.OS === "ios") {
           Alert.alert("카메라 권한 필요", "사진을 촬영하려면 설정에서 카메라 접근 권한을 허용해주세요.", [
-            { text: "취소", style: "cancel" },
+            { text: "닫기", style: "cancel" },
             {
               text: "설정으로 이동",
               onPress: () => Linking.openSettings(),

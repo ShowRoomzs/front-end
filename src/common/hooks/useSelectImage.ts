@@ -23,7 +23,7 @@ export function useSelectImage(props: UseSelectImageProps) {
       if (!permission.canAskAgain) {
         if (Platform.OS === "ios") {
           Alert.alert("권한 필요", "사진을 선택하려면 설정에서 사진 접근 권한을 허용해주세요.", [
-            { text: "취소", style: "cancel" },
+            { text: "닫기", style: "cancel" },
             {
               text: "설정으로 이동",
               onPress: () => Linking.openSettings(),

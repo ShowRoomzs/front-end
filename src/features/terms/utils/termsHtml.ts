@@ -14,12 +14,40 @@
  * 라이브러리(htmlparser2 등)를 쓰지 않은 이유: 다룰 태그가 열세 개뿐이고, 새 의존성은
  * Metro의 package exports 해석 · 웹 번들 양쪽을 다시 확인해야 한다. 원문은 운영이 넣는
  * 정해진 형식이라 아래의 암묵적 닫기 규칙(p · li · tr · td) 정도면 충분히 버틴다.
+ *
+ * **공지 본문**(AJ-37)은 어드민 편집기가 만든 HTML이라 사진 · 링크 · 번호 목록 · 기울임 · 밑줄 · 취소선 ·
+ * 구분선까지 쓴다. `parseTermsHtml(html, { rich: true })`일 때만 그 태그를 더 받는다 — 약관은 그대로다.
+ * 서버가 공지 HTML을 거르지 않고 내려 주므로 여기서 주소도 거른다: 링크는 http(s) · mailto · tel,
+ * 사진은 https만 남긴다.
  */
 
-export type TermsInline = { type: "text"; text: string; bold: boolean } | { type: "br" };
+/** 글자에 걸린 모양 — bold 말고는 공지 본문에서만 온다 */
+interface TermsMarks {
+  bold: boolean;
+  italic?: boolean;
+  underline?: boolean;
+  strike?: boolean;
+  href?: string;
+}
+
+export type TermsInline = ({ type: "text"; text: string } & TermsMarks) | { type: "br" };
+
+export interface TermsImage {
+  src: string;
+  alt: string;
+}
+
+export interface TermsListItem {
+  depth: number;
+  inlines: Array<TermsInline>;
+  /** 번호 목록(ol)의 번호 — 점 목록이면 없다 */
+  ordinal?: number;
+  images: Array<TermsImage>;
+}
 
 export interface TermsTableCell {
   inlines: Array<TermsInline>;
+  images: Array<TermsImage>;
   /** th이거나 thead 안의 칸 — 머리 칸 모양(뉴트럴 100 배경)으로 그린다 */
   isHeader: boolean;
   colSpan: number;
@@ -45,8 +73,10 @@ export interface TermsTable {
 export type TermsBlock =
   | { type: "heading"; level: 1 | 2 | 3 | 4; inlines: Array<TermsInline> }
   | { type: "paragraph"; inlines: Array<TermsInline> }
-  | { type: "list"; items: Array<{ depth: number; inlines: Array<TermsInline> }> }
-  | { type: "table"; table: TermsTable };
+  | { type: "list"; items: Array<TermsListItem> }
+  | { type: "table"; table: TermsTable }
+  | ({ type: "image" } & TermsImage)
+  | { type: "divider" };
 
 /**
  * 원문이 HTML인지 — 내용으로 추정한다.
@@ -60,6 +90,13 @@ export function isTermsHtml(content: string): boolean {
   const trimmed = content.trim();
 
   return trimmed.startsWith("<") && /<(p|h[1-4]|ul|table|br|strong)[\s>/]/i.test(trimmed);
+}
+
+/** 공지 본문에 편집기 태그가 있는지 — 없으면 옛 평문 공지라 줄바꿈을 살려 글자로 그린다 */
+export function hasNoticeHtml(content: string): boolean {
+  return /<(p|h[1-6]|ul|ol|table|img|br|hr|strong|b|em|i|u|s|a|div|span|blockquote)(\s[^>]*)?\/?>/i.test(
+    content
+  );
 }
 
 // ─── 1. 토큰 → 허용 태그만 남긴 트리 ─────────────────────────────────────
@@ -78,7 +115,12 @@ type AllowedTag =
   | "tr"
   | "th"
   | "td"
-  | "strong";
+  | "strong"
+  | "ol"
+  | "em"
+  | "u"
+  | "s"
+  | "a";
 
 const ALLOWED_TAGS = new Set<string>([
   "h1",
@@ -96,6 +138,22 @@ const ALLOWED_TAGS = new Set<string>([
   "td",
   "strong",
 ]);
+
+/** 공지 본문에서만 더 받는 태그 — img · hr은 내용이 없어 따로 다룬다 */
+const RICH_TAGS = new Set<string>(["ol", "em", "u", "s", "a"]);
+
+/** 공지 본문에서 같은 뜻의 태그를 하나로 — 붙여넣은 글에 섞여 온다 */
+const RICH_ALIASES: Record<string, string> = {
+  b: "strong",
+  i: "em",
+  del: "s",
+  strike: "s",
+  h5: "h4",
+  h6: "h4",
+};
+
+/** 글줄 안에서 모양만 바꾸는 태그 — 줄을 나누지 않는다 */
+const INLINE_TAGS = new Set<string>(["strong", "em", "u", "s", "a"]);
 
 /** 내용까지 버리는 태그 — 글자로도 남기면 안 되는 것들 */
 const DROP_WITH_CONTENT = new Set<string>([
@@ -117,10 +175,10 @@ const DROP_WITH_CONTENT = new Set<string>([
 const VOID_TAGS = new Set<string>(["br", "hr", "img", "input", "meta", "link", "col", "wbr", "source"]);
 
 /** 닫는 태그가 넘어가지 않는 경계 — 표 · 목록 안의 짝 없는 닫는 태그가 바깥을 닫지 않게(기본은 table) */
-const CLOSE_BOUNDARY: Record<string, Array<string>> = { table: [], li: ["ul", "table"] };
+const CLOSE_BOUNDARY: Record<string, Array<string>> = { table: [], li: ["ul", "ol", "table"] };
 
 /** p를 암묵적으로 닫는 블록 시작 태그 */
-const CLOSES_P = new Set<string>(["h1", "h2", "h3", "h4", "p", "ul", "table"]);
+const CLOSES_P = new Set<string>(["h1", "h2", "h3", "h4", "p", "ul", "ol", "table"]);
 
 interface ElementNode {
   kind: "element";
@@ -128,9 +186,18 @@ interface ElementNode {
   tag: AllowedTag | "root";
   colSpan: number;
   rowSpan: number;
+  /** a — 거른 주소. 못 쓰는 주소면 없다(글자만 남는다) */
+  href?: string;
+  /** ol 바로 아래 li의 번호 */
+  ordinal?: number;
   children: Array<TreeNode>;
 }
-type TreeNode = ElementNode | { kind: "text"; text: string } | { kind: "br" };
+type TreeNode =
+  | ElementNode
+  | { kind: "text"; text: string }
+  | { kind: "br" }
+  | ({ kind: "image" } & TermsImage)
+  | { kind: "hr" };
 
 const NAMED_ENTITIES: Record<string, string> = {
   amp: "&",
@@ -175,6 +242,29 @@ function readSpan(attrs: string, name: "colspan" | "rowspan"): number {
   return Number.isFinite(value) ? Math.min(Math.max(value, 1), 50) : 1;
 }
 
+/** 속성값 하나 — 엔티티를 풀고 앞뒤 공백을 뗀다 */
+function readAttr(attrs: string, name: "href" | "src" | "alt" | "start"): string {
+  const match = new RegExp(`(?:^|\\s)${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s"'>]+))`, "i").exec(attrs);
+
+  return decodeEntities(match?.[1] ?? match?.[2] ?? match?.[3] ?? "").trim();
+}
+
+/** 주소 속 제어 문자 · 공백을 지운다 — 「java\nscript:」처럼 쪼개 넣은 스킴이 검사를 지나가지 않게 */
+function stripUrl(url: string): string {
+  // eslint-disable-next-line no-control-regex
+  return url.replace(/[\u0000-\u0020\u007f]/g, "");
+}
+
+/** 열어도 되는 링크만 남긴다. 스킴 없이 적은 「www.example.com」은 https로 본다 */
+function toSafeLink(raw: string): string | undefined {
+  const url = stripUrl(raw);
+
+  if (/^(https?:\/\/|mailto:|tel:)/i.test(url)) {
+    return url;
+  }
+  return /^[a-z0-9-]+(\.[a-z0-9-]+)+([/?#]|$)/i.test(url) ? `https://${url}` : undefined;
+}
+
 /** 시작 태그를 넣기 전에 암묵적으로 닫히는 요소들(HTML 파서 규칙의 필요한 만큼만) */
 function closeImplied(stack: Array<ElementNode>, tag: string) {
   const top = () => stack[stack.length - 1];
@@ -197,7 +287,7 @@ function closeImplied(stack: Array<ElementNode>, tag: string) {
     }
   }
   if (tag === "li") {
-    popUntil(["li"], ["ul", "table"]);
+    popUntil(["li"], ["ul", "ol", "table"]);
   }
   if (tag === "tr" || tag === "thead" || tag === "tbody") {
     popUntil(tag === "tr" ? ["tr"] : ["thead", "tbody"], ["table"]);
@@ -207,7 +297,7 @@ function closeImplied(stack: Array<ElementNode>, tag: string) {
   }
 }
 
-function buildTree(html: string): ElementNode {
+function buildTree(html: string, rich: boolean): ElementNode {
   const root: ElementNode = { kind: "element", tag: "root", colSpan: 1, rowSpan: 1, children: [] };
   const stack: Array<ElementNode> = [root];
   const append = (node: TreeNode) => stack[stack.length - 1].children.push(node);
@@ -227,7 +317,8 @@ function buildTree(html: string): ElementNode {
     cursor = TAG.lastIndex;
 
     const isClosing = match[1] === "/";
-    const tag = match[2].toLowerCase();
+    const rawTag = match[2].toLowerCase();
+    const tag = rich ? (RICH_ALIASES[rawTag] ?? rawTag) : rawTag;
     const attrs = match[3] ?? "";
     const isSelfClosing = match[4] === "/";
 
@@ -252,7 +343,25 @@ function buildTree(html: string): ElementNode {
       continue;
     }
 
-    if (!ALLOWED_TAGS.has(tag) || VOID_TAGS.has(tag)) {
+    if (rich && tag === "img") {
+      const src = stripUrl(readAttr(attrs, "src"));
+
+      if (/^https:\/\//i.test(src)) {
+        append({ kind: "image", src, alt: readAttr(attrs, "alt") });
+      }
+      continue;
+    }
+    if (rich && tag === "hr") {
+      if (stack[stack.length - 1].tag === "p") {
+        stack.pop();
+      }
+      append({ kind: "hr" });
+      continue;
+    }
+
+    const isAllowed = ALLOWED_TAGS.has(tag) || (rich && RICH_TAGS.has(tag));
+
+    if (!isAllowed || VOID_TAGS.has(tag)) {
       // 허용 밖 태그는 껍데기만 버린다 — a · span · div의 글자는 그대로 이어진다.
       // 다만 div는 블록이라 앞뒤 글이 붙지 않도록 문단 경계를 준다
       if (tag === "div" && !isClosing && stack[stack.length - 1].tag === "p") {
@@ -286,6 +395,20 @@ function buildTree(html: string): ElementNode {
       children: [],
     };
 
+    if (tag === "a") {
+      element.href = toSafeLink(readAttr(attrs, "href"));
+    }
+    if (tag === "ol") {
+      // 다음 li가 받을 번호 — li를 넣을 때마다 하나씩 올린다
+      element.ordinal = parseInt(readAttr(attrs, "start"), 10) || 1;
+    }
+    const parent = stack[stack.length - 1];
+
+    if (tag === "li" && parent.tag === "ol") {
+      element.ordinal = parent.ordinal ?? 1;
+      parent.ordinal = element.ordinal + 1;
+    }
+
     append(element);
     if (!isSelfClosing) {
       stack.push(element);
@@ -308,7 +431,7 @@ function buildTree(html: string): ElementNode {
 function collectInlines(
   nodes: Array<TreeNode>,
   listsAsLines: boolean,
-  bold = false,
+  marks: TermsMarks = { bold: false },
   out: Array<TermsInline> = []
 ): Array<TermsInline> {
   for (const node of nodes) {
@@ -316,26 +439,80 @@ function collectInlines(
       const text = node.text.replace(/[ \t\r\n\f]+/g, " ");
 
       if (text) {
-        out.push({ type: "text", text, bold });
+        out.push({ type: "text", text, ...marks });
       }
     } else if (node.kind === "br") {
       out.push({ type: "br" });
-    } else if (node.tag === "table" || (node.tag === "ul" && !listsAsLines)) {
+    } else if (node.kind !== "element") {
+      // 사진 · 구분선은 글줄이 아니다 — 블록으로 꺼낸다(호출부)
+      continue;
+    } else if (node.tag === "table" || (isList(node) && !listsAsLines)) {
       continue;
     } else if (node.tag === "li") {
       if (out.length > 0) {
         out.push({ type: "br" });
       }
-      out.push({ type: "text", text: "· ", bold: false });
-      collectInlines(node.children, listsAsLines, bold, out);
+      out.push({ type: "text", text: node.ordinal ? `${node.ordinal}. ` : "· ", bold: false });
+      collectInlines(node.children, listsAsLines, marks, out);
+    } else if (INLINE_TAGS.has(node.tag)) {
+      collectInlines(node.children, listsAsLines, withMark(marks, node), out);
     } else {
-      if (node.tag !== "strong" && out.length > 0) {
+      // 편집기는 목록 항목을 <li><p>…</p></li>로 만든다 — 방금 붙인 「· 」 뒤에서는 줄을 바꾸지 않는다
+      if (out.length > 0 && !isListMarker(out[out.length - 1])) {
         out.push({ type: "br" });
       }
-      collectInlines(node.children, listsAsLines, bold || node.tag === "strong", out);
+      collectInlines(node.children, listsAsLines, marks, out);
     }
   }
   return out;
+}
+
+function isList(node: TreeNode): node is ElementNode {
+  return node.kind === "element" && (node.tag === "ul" || node.tag === "ol");
+}
+
+function isListMarker(inline: TermsInline): boolean {
+  return inline.type === "text" && /^(· |\d+\. )$/.test(inline.text);
+}
+
+function withMark(marks: TermsMarks, node: ElementNode): TermsMarks {
+  switch (node.tag) {
+    case "strong":
+      return { ...marks, bold: true };
+    case "em":
+      return { ...marks, italic: true };
+    case "u":
+      return { ...marks, underline: true };
+    case "s":
+      return { ...marks, strike: true };
+    case "a":
+      return node.href ? { ...marks, href: node.href } : marks;
+    default:
+      return marks;
+  }
+}
+
+function hasSameMarks(a: TermsMarks, b: TermsMarks): boolean {
+  return (
+    a.bold === b.bold &&
+    a.italic === b.italic &&
+    a.underline === b.underline &&
+    a.strike === b.strike &&
+    a.href === b.href
+  );
+}
+
+/** 안쪽에 든 사진 — 표는 칸마다 따로 모으므로 들어가지 않는다. `intoLists`가 아니면 아래 단 목록도 건너뛴다 */
+function collectImages(nodes: Array<TreeNode>, intoLists: boolean): Array<TermsImage> {
+  return nodes.flatMap(node => {
+    if (node.kind === "image") {
+      return [{ src: node.src, alt: node.alt }];
+    }
+    if (node.kind !== "element" || node.tag === "table" || (isList(node) && !intoLists)) {
+      return [];
+    }
+    return collectImages(node.children, intoLists);
+  });
 }
 
 /** 줄 앞뒤 공백 정리 · 같은 굵기의 이웃 글자 합치기 · 빈 줄기 제거 */
@@ -349,7 +526,7 @@ function normalizeInlines(inlines: Array<TermsInline>): Array<TermsInline> {
       // 지운 태그 자리에 공백이 겹친다(「끝 <img> 문단」) — 이웃 글자 경계의 공백은 하나로
       const text = last.text.endsWith(" ") ? inline.text.replace(/^ +/, "") : inline.text;
 
-      if (last.bold === inline.bold) {
+      if (hasSameMarks(last, inline)) {
         merged[merged.length - 1] = { ...last, text: last.text + text };
       } else {
         merged.push({ ...inline, text });
@@ -409,6 +586,7 @@ function toTable(table: ElementNode): TermsTable {
           )
           .map(cell => ({
             inlines: normalizeInlines(collectInlines(cell.children, true)),
+            images: collectImages(cell.children, true),
             isHeader: inHead || cell.tag === "th",
             colSpan: cell.colSpan,
             rowSpan: cell.rowSpan,
@@ -473,7 +651,7 @@ function toTable(table: ElementNode): TermsTable {
         slots.push({ kind: "cell", cell, column, colSpan: cell.colSpan, continuesBelow: cell.rowSpan > 1 });
         column += cell.colSpan;
       } else {
-        const filler: TermsTableCell = { inlines: [], isHeader: false, colSpan: 1, rowSpan: 1 };
+        const filler: TermsTableCell = { inlines: [], images: [], isHeader: false, colSpan: 1, rowSpan: 1 };
 
         slots.push({ kind: "cell", cell: filler, column, colSpan: 1, continuesBelow: false });
         column += 1;
@@ -489,31 +667,55 @@ function toBlocks(nodes: Array<TreeNode>, out: Array<TermsBlock> = []): Array<Te
   /** 블록 사이에 떠 있는 글자 · strong · br — 모아서 문단 하나로 만든다 */
   let loose: Array<TreeNode> = [];
   const flushLoose = () => {
-    const inlines = normalizeInlines(collectInlines(loose, true));
-
-    if (inlines.length > 0) {
-      out.push({ type: "paragraph", inlines });
-    }
+    pushFlow(loose);
     loose = [];
+  };
+  /** 글줄 하나 — 사이에 낀 사진 · 구분선에서 문단을 끊고 그 자리에 블록으로 놓는다 */
+  const pushFlow = (flow: Array<TreeNode>) => {
+    let segment: Array<TreeNode> = [];
+    const flushSegment = () => {
+      const inlines = normalizeInlines(collectInlines(segment, true));
+
+      if (inlines.length > 0) {
+        out.push({ type: "paragraph", inlines });
+      }
+      collectImages(segment, true).forEach(image => out.push({ type: "image", ...image }));
+      segment = [];
+    };
+
+    for (const node of flow) {
+      if (node.kind === "image") {
+        flushSegment();
+        out.push({ type: "image", src: node.src, alt: node.alt });
+      } else if (node.kind === "hr") {
+        flushSegment();
+        out.push({ type: "divider" });
+      } else {
+        segment.push(node);
+      }
+    }
+    flushSegment();
   };
 
   const pushList = (list: ElementNode) => {
-    const items: Array<{ depth: number; inlines: Array<TermsInline> }> = [];
+    const items: Array<TermsListItem> = [];
     const walk = (node: ElementNode, depth: number) => {
       for (const child of node.children) {
         if (child.kind === "element" && child.tag === "li") {
           const inlines = normalizeInlines(collectInlines(child.children, false));
 
-          if (inlines.length > 0) {
-            items.push({ depth, inlines });
+          const images = collectImages(child.children, false);
+
+          if (inlines.length > 0 || images.length > 0) {
+            items.push({ depth, inlines, images, ordinal: child.ordinal });
           }
-          // li 안의 ul은 한 단 들여서 이어 붙인다
+          // li 안의 목록은 한 단 들여서 이어 붙인다
           for (const nested of child.children) {
-            if (nested.kind === "element" && nested.tag === "ul") {
+            if (isList(nested)) {
               walk(nested, depth + 1);
             }
           }
-        } else if (child.kind === "element" && child.tag === "ul") {
+        } else if (isList(child)) {
           walk(child, depth + 1);
         }
       }
@@ -526,7 +728,7 @@ function toBlocks(nodes: Array<TreeNode>, out: Array<TermsBlock> = []): Array<Te
   };
 
   for (const node of nodes) {
-    if (node.kind !== "element" || node.tag === "strong") {
+    if (node.kind !== "element" || INLINE_TAGS.has(node.tag)) {
       loose.push(node);
       continue;
     }
@@ -542,14 +744,11 @@ function toBlocks(nodes: Array<TreeNode>, out: Array<TermsBlock> = []): Array<Te
         if (inlines.length > 0) {
           out.push({ type: "heading", level: Number(node.tag[1]) as 1 | 2 | 3 | 4, inlines });
         }
+        collectImages(node.children, true).forEach(image => out.push({ type: "image", ...image }));
         break;
       }
       case "p": {
-        const inlines = normalizeInlines(collectInlines(node.children, true));
-
-        if (inlines.length > 0) {
-          out.push({ type: "paragraph", inlines });
-        }
+        pushFlow(node.children);
         // 문단 안에 끼어든 표(strong 안 등)도 버리지 않고 뒤에 블록으로 꺼낸다 — 목록은 글줄로 풀었다
         toBlocks(
           node.children.filter(child => child.kind === "element" && child.tag === "table"),
@@ -558,6 +757,7 @@ function toBlocks(nodes: Array<TreeNode>, out: Array<TermsBlock> = []): Array<Te
         break;
       }
       case "ul":
+      case "ol":
         pushList(node);
         break;
       case "table": {
@@ -577,7 +777,10 @@ function toBlocks(nodes: Array<TreeNode>, out: Array<TermsBlock> = []): Array<Te
   return out;
 }
 
-/** 약관 HTML을 그릴 블록으로 바꾼다. 허용 밖의 태그·속성은 이 단계에서 모두 사라진다 */
-export function parseTermsHtml(html: string): Array<TermsBlock> {
-  return toBlocks(buildTree(html).children);
+/**
+ * 약관 HTML을 그릴 블록으로 바꾼다. 허용 밖의 태그·속성은 이 단계에서 모두 사라진다.
+ * `rich`는 공지 본문 — 사진 · 링크 · 번호 목록 등을 더 받는다.
+ */
+export function parseTermsHtml(html: string, options?: { rich?: boolean }): Array<TermsBlock> {
+  return toBlocks(buildTree(html, !!options?.rich).children);
 }

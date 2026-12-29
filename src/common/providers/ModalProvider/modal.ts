@@ -65,7 +65,7 @@ export const modal = {
       title,
       message,
       confirmLabel = "확인",
-      cancelLabel = "취소",
+      cancelLabel = "닫기",
       onConfirm,
       onCancel,
       centered,

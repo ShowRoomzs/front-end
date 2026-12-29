@@ -11,12 +11,15 @@ import { EXPAND_ENTERING, EXPAND_EXITING } from "@/common/constants/motion";
 import { htmlToText } from "@/common/utils/htmlToText";
 import useGetNoticeDetail from "@/features/notice/hooks/useGetNoticeDetail";
 import { NoticeListItem } from "@/features/notice/types/notice";
+import TermsHtmlBody from "@/features/terms/components/TermsHtmlBody/TermsHtmlBody";
+import { hasNoticeHtml } from "@/features/terms/utils/termsHtml";
 
 /**
  * 공지 한 줄 — 탭하면 본문이 그 자리에서 펼쳐진다 (C17).
  *
  * 본문은 펼칠 때 받아온다. 목록만으로 읽을지 말지 정하는 화면이라, 열지 않을 공지의 본문까지
- * 미리 받아 둘 이유가 없다.
+ * 미리 받아 둘 이유가 없다. 어드민 편집기가 만든 사진 · 표 · 링크는 넣은 대로 그리고(AJ-37),
+ * 태그가 없는 옛 공지는 줄바꿈을 살려 글자로 그린다.
  *
  * [중요]는 로즈 채움 배지다 — 공지 목록에서 지금 꼭 읽어야 하는 것을 가리키는 신호라
  * 배지 규격(R8 · 11/600)을 그대로 쓴다. 날짜는 그 옆에 한 단계 흐리게 둔다.
@@ -29,6 +32,7 @@ export default function NoticeAccordion(props: NoticeAccordionProps) {
   const { item } = props;
   const [isOpen, setIsOpen] = useState(false);
   const { data: detail, isLoading } = useGetNoticeDetail(isOpen ? item.id : undefined);
+  const isHtml = hasNoticeHtml(detail?.content ?? "");
 
   return (
     <View className="border-t-[0.5px] border-dividerProduct bg-white">
@@ -65,9 +69,16 @@ export default function NoticeAccordion(props: NoticeAccordionProps) {
           entering={EXPAND_ENTERING}
           exiting={EXPAND_EXITING}
           className="bg-band"
-          style={{ paddingHorizontal: 14, paddingTop: 16, paddingBottom: 18 }}
+          // HTML 본문은 마지막 블록이 아래 여백 10을 갖고 있다(시안 E1 — 8 + 10)
+          style={{ paddingHorizontal: 14, paddingTop: 16, paddingBottom: isHtml ? 8 : 18 }}
         >
-          {isLoading || !detail ? (
+          {!!detail && isHtml && <TermsHtmlBody html={detail.content} variant="notice" />}
+          {!!detail && !isHtml && (
+            <Typography style={{ fontSize: 13.5, lineHeight: 23.6 }} className="text-ink76">
+              {htmlToText(detail.content)}
+            </Typography>
+          )}
+          {(isLoading || !detail) && (
             <Skeleton>
               <View style={{ gap: 12, paddingVertical: 5 }}>
                 <SkeletonBlock width="94%" height={11} />
@@ -75,10 +86,6 @@ export default function NoticeAccordion(props: NoticeAccordionProps) {
                 <SkeletonBlock width="52%" height={11} sub />
               </View>
             </Skeleton>
-          ) : (
-            <Typography style={{ fontSize: 13.5, lineHeight: 23.6 }} className="text-ink76">
-              {htmlToText(detail.content)}
-            </Typography>
           )}
         </Animated.View>
       )}

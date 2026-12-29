@@ -183,5 +183,5 @@ export const LIKED_POST_SORT_DESCRIPTION: Record<LikedPostSort, string> = {
   DEFAULT: "최근에 좋아요한 순서",
   LIKED_OLDEST: "가장 먼저 좋아요한 게시물부터",
   MOST_LIKED: "많은 사람이 좋아한 게시물부터",
-  GROUP_BUY_FIRST: "진행 중 공구를 위로 모아서",
+  GROUP_BUY_FIRST: "판매 중인 공구를 위로 모아서",
 };

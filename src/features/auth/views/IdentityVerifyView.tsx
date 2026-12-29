@@ -148,7 +148,7 @@ export default function IdentityVerifyView() {
       title: "PASS 앱에서 인증을 진행해 주세요",
       message: "인증을 마치면 이 화면으로 돌아와\n가입이 이어집니다",
       buttons: [
-        { label: "취소", variant: "outline" },
+        { label: "닫기", variant: "outline" },
         { label: "PASS 열기", onPress: runVerification },
       ],
     });

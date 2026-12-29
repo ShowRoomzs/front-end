@@ -151,7 +151,7 @@ export default function ClaimInvoiceView() {
               />
             </View>
             <Typography style={{ fontSize: 11.5, lineHeight: 18.4, marginTop: 8 }} className="text-gray45">
-              숫자만 입력해 주세요 · 택배 영수증의 운송장 번호예요
+              숫자만 입력해 주세요 · 택배 영수증의 송장번호예요
             </Typography>
           </View>
 
@@ -185,8 +185,8 @@ export default function ClaimInvoiceView() {
           >
             <BulletNotes
               notes={[
-                "보내신 상품의 운송장 정보를 입력해 주세요. 입력하면 회수 상황이 자동으로 업데이트돼요.",
-                "택배사에서 배송 완료가 되어도 브랜드 입고·검수까지 1~3일이 더 걸릴 수 있어요.",
+                "보내신 상품의 송장 정보를 입력해 주세요. 입력하면 회수 상황이 자동으로 업데이트돼요.",
+                "택배사에서 배송완료가 되어도 브랜드 입고·검수까지 1~3일이 더 걸릴 수 있어요.",
                 courierNote,
               ]}
               style={{ gap: 6 }}

@@ -95,7 +95,7 @@ function buildFaq(shippingLeadDays: number | null | undefined) {
           ...faq,
           a: shippingLeadDays
             ? `공구 종료 후 영업일 ${shippingLeadDays}일 내에 순차 발송돼요. 종료 전에는 송장이 생기지 않습니다.`
-            : "공구 종료 후 상품마다 정해진 영업일 안에 순차 발송돼요. 종료 전에는 송장이 생기지 않습니다.",
+            : "공구 종료 후 상품마다 정해진 영업일 내에 순차 발송돼요. 종료 전에는 송장이 생기지 않습니다.",
         }
       : faq
   );

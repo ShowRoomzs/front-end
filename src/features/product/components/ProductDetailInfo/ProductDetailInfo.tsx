@@ -6,6 +6,7 @@ import DescriptionFrame from "./DescriptionFrame";
 
 import ExpandChevron from "@/common/components/ExpandChevron/ExpandChevron";
 import Typography from "@/common/components/Typography/Typography";
+import { JOINED_IMAGE_CSS, joinDescriptionImages } from "@/features/product/utils/joinDescriptionImages";
 
 /**
  * 접힌 상세 정보의 높이 (시안 C7 `detailMax`).
@@ -73,10 +74,11 @@ export default function ProductDetailInfo(props: ProductDetailInfoProps) {
           h1, h2, h3, h4, h5, h6, p, ul, ol, blockquote, table { margin-bottom: 8px; }
           ul, ol { padding-left: 18px; }
           img { max-width: 100%; height: auto; }
+          ${JOINED_IMAGE_CSS}
         </style>
       </head>
       <body>
-        ${description}
+        ${joinDescriptionImages(description)}
       </body>
     </html>
   `,

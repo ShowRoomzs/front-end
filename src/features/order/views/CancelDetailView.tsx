@@ -190,7 +190,7 @@ export default function CancelDetailView() {
             >
               <Typography style={{ fontSize: 12.5, lineHeight: 20 }} className="text-ink76">
                 {isPending
-                  ? `브랜드가 확인하고 있어요. ${respondDays ? `보통 ${respondDays}영업일 안에 ` : ""}결과를 알림으로 알려드려요.`
+                  ? `브랜드가 확인하고 있어요. ${respondDays ? `보통 ${respondDays}영업일 내에 ` : ""}결과를 알림으로 알려드려요.`
                   : "브랜드가 취소 요청을 반려했어요. 주문은 그대로 배송돼요."}
               </Typography>
             </View>

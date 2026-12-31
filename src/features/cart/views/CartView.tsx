@@ -158,7 +158,7 @@ export default function CartView() {
       title: "선택한 상품을 삭제할까요?",
       message: `${selectedCount}개 상품이 장바구니에서 빠집니다`,
       buttons: [
-        { label: "취소", variant: "outline" },
+        { label: "닫기", variant: "outline" },
         {
           label: "삭제하기",
           // 시안 C8: 여러 건을 한꺼번에 지웠을 때만 결과를 알린다(행의 X는 그 자리에서 사라지는 것으로 충분하다)
@@ -316,7 +316,7 @@ export default function CartView() {
                 fill
                 icon={<EmptyBagIcon size={52} />}
                 title="장바구니가 비어 있어요"
-                description={"진행 중인 공동구매를 둘러보고\n마음에 드는 상품을 담아보세요"}
+                description={"판매 중인 공동구매를 둘러보고\n마음에 드는 상품을 담아보세요"}
                 actionLabel="공동구매 둘러보기"
                 onPressAction={handlePressBrowse}
               />

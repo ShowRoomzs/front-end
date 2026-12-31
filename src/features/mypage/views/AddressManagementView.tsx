@@ -64,7 +64,7 @@ export default function AddressManagementView() {
         title: "배송지를 삭제할까요?",
         message: `${address.recipientName} · ${formatAddressLine(address)}\n삭제하면 되돌릴 수 없어요`,
         buttons: [
-          { label: "취소", variant: "outline" },
+          { label: "닫기", variant: "outline" },
           {
             label: "삭제하기",
             onPress: async () => {

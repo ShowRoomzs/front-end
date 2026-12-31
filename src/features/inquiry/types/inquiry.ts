@@ -67,6 +67,8 @@ export interface InquiryHistory {
   imageUrls: Array<string>;
   orderId: number | null;
   order: InquiryOrderSummary | null;
+  /** 반려 이의로 쓴 문의가 가리키는 반품 · 교환 요청 — 이의가 아니면 null */
+  claimId?: number | null;
   /** 정지 소명 문의 — `typeName`이 「계정 이용 정지」로 온다(2026-10-24 BE main · 개발 서버 미배포) */
   sanctionAppeal?: boolean;
   status: InquiryStatus;

@@ -217,13 +217,6 @@ export default function IdentityVerifyView() {
             {isVerifying ? "인증 진행 중…" : "PASS로 인증하기"}
           </Typography>
         </TouchableOpacity>
-
-        <Typography
-          style={{ fontSize: 12, lineHeight: 19.2, paddingTop: 4, paddingBottom: 2 }}
-          className="text-center text-gray45"
-        >
-          PASS 앱이 없어도 문자로 인증할 수 있어요
-        </Typography>
       </View>
 
       <PortOneIdentityModal request={passWindow} onFinish={handlePassFinish} />

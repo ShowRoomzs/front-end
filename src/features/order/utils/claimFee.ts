@@ -108,13 +108,20 @@ export function resolveFreightRefund(detail: ClaimDetailResponse) {
   if (inspection?.state !== "FAULT_CHANGED") {
     return 0;
   }
+  // 이의 인용 환불액에는 함께 돌려주는 배송비가 이미 들어 있다 — 또 더하면 두 번 센다
+  if (typeof detail.refund?.disputeRefundAmount === "number") {
+    return 0;
+  }
   return inspection.refundSplit
     ? inspection.refundSplit.pgCancel + inspection.refundSplit.bankTransfer
     : inspection.freight.prepaidFreightRefund;
 }
 
-/** 반려 이의가 받아들여진 상품이 있는가 — 반려 기록이 남은 채 환불로 끝난 항목이다(서버가 따로 표시하지 않는다) */
+/** 반려 이의가 받아들여진 상품이 있는가 — 환불액이 따로 오면 그 값으로, 아니면 반려 기록이 남은 채 환불로 끝난 항목으로 안다 */
 export function hasAcceptedDispute(detail: ClaimDetailResponse) {
+  if (typeof detail.refund?.disputeRefundAmount === "number") {
+    return true;
+  }
   return detail.items.some(item => !!item.rejection && item.phase === "DONE");
 }
 

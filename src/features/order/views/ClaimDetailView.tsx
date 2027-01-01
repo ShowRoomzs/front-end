@@ -565,7 +565,8 @@ export default function ClaimDetailView() {
 
           <Band marginTop={14} />
           {!!detail.refund && <RefundSection detail={detail} onPressBankInquiry={handlePressBankInquiry} />}
-          {!detail.refund && !!exchangePayment && (
+          {!!detail.refund && !!exchangePayment && <Band />}
+          {(!detail.refund || isExchange) && !!exchangePayment && (
             <>
               <SectionTitle title="결제 정보" />
               <View className="px-14 pt-14">
@@ -1061,8 +1062,10 @@ function refundNotes(params: {
   initialFee: number;
   paidFeeRefund: number;
   isDisputeAccepted: boolean;
+  /** 이의 인용 환불액이 합계에 들어 있는가 — 서버가 금액을 내리지 않으면 거짓 */
+  hasDisputeRefund: boolean;
 }): Array<string> {
-  const { returnFee, initialFee, paidFeeRefund, isDisputeAccepted } = params;
+  const { returnFee, initialFee, paidFeeRefund, isDisputeAccepted, hasDisputeRefund } = params;
   const deducted = joinFees(
     [
       { label: "반품 배송비", amount: returnFee },
@@ -1073,7 +1076,11 @@ function refundNotes(params: {
   const notes: Array<string> = [];
 
   if (isDisputeAccepted) {
-    notes.push("반려 이의가 받아들여진 상품은 따로 환불돼요. 위 금액에는 들어 있지 않아요.");
+    notes.push(
+      hasDisputeRefund
+        ? "반려 이의가 받아들여진 상품은 다른 상품과 따로 환불돼요."
+        : "반려 이의가 받아들여진 상품은 따로 환불돼요. 위 금액에는 들어 있지 않아요."
+    );
   }
   if (deducted) {
     notes.push(
@@ -1099,15 +1106,24 @@ function RefundSection(props: {
   const refund = detail.refund!;
   const { inspection } = detail;
   // 사유 번복의 회수 운임 — 고정 금액 주문에서는 반품 배송비 그 자체다(고객 귀책으로 바뀐 뒤에도 착불이면 고정 금액)
-  const overturnFreight = inspection?.state === "REASON_OVERTURNED" ? inspection.freight.collectFreight : 0;
+  const overturnFreight =
+    detail.type === "RETURN" && inspection?.state === "REASON_OVERTURNED"
+      ? inspection.freight.collectFreight
+      : 0;
   const isFixedFee = detail.guide.courierPayment === "COLLECT";
   const returnFeeDeduction = refund.returnFeeDeduction + (isFixedFee ? overturnFreight : 0);
   // 착불 신청 반려는 서버가 나눠 준 차감액(`reshipDeduction`과 따로)
   const collectFreight = (isFixedFee ? 0 : overturnFreight) || (refund.collectFreightDeduction ?? 0);
   // 귀책 변경 운임 환급은 서버 `refund.amount`에 없다 — 따로 세워진 환불이라 합계에 더해 적는다
   const freightRefund = resolveFreightRefund(detail);
-  const totalRefund = refund.amount + freightRefund;
-  // 반려 이의가 받아들여진 상품 — 환불이 따로 나가는데 서버가 그 금액을 내리지 않는다
+  // 반려 이의가 받아들여진 상품의 환불 — `refund.amount`와 따로 나가므로 합계에 더한다. 안 내리는 서버면 안내 문장만 적는다
+  const hasDisputeRefund = typeof refund.disputeRefundAmount === "number";
+  const disputeRefund = refund.disputeRefundAmount ?? 0;
+  const totalRefund = refund.amount + freightRefund + disputeRefund;
+  // 이의 인용 환불만 남았으면(승인 상품 없음) 그 집행 여부가 곧 전체다
+  const isConfirmed = hasDisputeRefund
+    ? !!refund.disputeRefundConfirmed && (refund.approvedAmount === 0 || refund.confirmed)
+    : refund.confirmed;
   const isDisputeAccepted = hasAcceptedDispute(detail);
   // 인용되면 서버가 차감 줄을 0으로 되돌리지만 먼저 나간 환불액은 그대로다 — 그 차이를 한 줄로 적어 합계를 맞춘다
   const deductedBeforeDispute = isDisputeAccepted
@@ -1146,13 +1162,15 @@ function RefundSection(props: {
             strike
           />
         )}
-        <AmountRow
-          even
-          label={hasRejected ? "승인 상품 금액" : "결제 금액"}
-          value={won(refund.approvedAmount)}
-          labelColor="#3C3C3C"
-          fontSize={13.5}
-        />
+        {(!hasDisputeRefund || refund.approvedAmount > 0) && (
+          <AmountRow
+            even
+            label={hasRejected || hasDisputeRefund ? "승인 상품 금액" : "결제 금액"}
+            value={won(refund.approvedAmount)}
+            labelColor="#3C3C3C"
+            fontSize={13.5}
+          />
+        )}
         {refund.paidFeeRefund > 0 && (
           <AmountRow
             even
@@ -1212,6 +1230,15 @@ function RefundSection(props: {
             fontSize={13.5}
           />
         )}
+        {disputeRefund > 0 && (
+          <AmountRow
+            even
+            label="이의가 받아들여진 상품 환불"
+            value={`+${won(disputeRefund)}`}
+            labelColor="#3C3C3C"
+            fontSize={13.5}
+          />
+        )}
         {freightRefund > 0 && (
           <AmountRow
             even
@@ -1227,7 +1254,7 @@ function RefundSection(props: {
         style={{ marginTop: 12, paddingTop: 12, gap: 12 }}
       >
         <Typography style={{ fontSize: 14, fontWeight: "600", lineHeight: 14 }} className="text-ink">
-          {refund.confirmed ? "환불 금액" : "환불 예정 금액"}
+          {isConfirmed ? "환불 금액" : "환불 예정 금액"}
         </Typography>
         <Typography
           style={{ fontSize: 17, fontWeight: "700", lineHeight: 17, letterSpacing: -0.4 }}
@@ -1284,6 +1311,7 @@ function RefundSection(props: {
           initialFee: refund.returnDeduction,
           paidFeeRefund: refund.paidFeeRefund,
           isDisputeAccepted,
+          hasDisputeRefund,
         })}
       />
     </>

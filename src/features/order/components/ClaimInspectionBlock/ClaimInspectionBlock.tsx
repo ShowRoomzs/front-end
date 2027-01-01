@@ -204,7 +204,7 @@ export default function ClaimInspectionBlock(props: ClaimInspectionBlockProps) {
     // 고정 금액 주문은 왕복 한 금액(교환 배송비)이고, 그 전 주문은 재발송 편도와 착불 운임을 나눠 적는다
     const hasCollect = !isFixedFee && payment.collectFreight > 0;
     const feeLabel = exchangeFeeLabel(detail.guide.courierPayment);
-    const isPaused = detail.reshipFee?.deadlinePaused ?? false;
+    const isPaused = payment.deadlinePaused ?? detail.reshipFee?.deadlinePaused ?? false;
 
     return (
       <View>

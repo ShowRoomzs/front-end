@@ -286,6 +286,8 @@ export interface ClaimInfo {
   collectionInvoice: ClaimInvoice | null;
   /** 미등록일 때만 — 「10.11(일)까지 등록해 주세요」 */
   invoiceDueDate: string | null;
+  /** 받았던 택배사 — 회수 송장 등록의 기본값. 모르면 null */
+  receivedCarrier?: ClaimFormCarrier | null;
   reshipInvoice: ClaimInvoice | null;
   pickupFrom: MaskedAddress | null;
   returnTo: ClaimReturnTo;
@@ -311,6 +313,13 @@ export interface ClaimRefund {
   amount: number;
   /** false면 「환불 예정 금액」, true면 「환불 금액」 */
   confirmed: boolean;
+  /**
+   * 반려 이의가 받아들여져 `amount`와 **따로** 돌려주는 금액(상품값 + 함께 돌려주는 배송비) — 총 환불액은 둘의 합이다.
+   * 받아들여진 이의가 없으면 null, 이 값을 모르는 서버는 내리지 않는다. 교환은 이 값이 있을 때만 환불 정보가 온다.
+   */
+  disputeRefundAmount?: number | null;
+  /** `disputeRefundAmount`의 환불이 집행됐는가 */
+  disputeRefundConfirmed?: boolean | null;
   refundMethodLabel: string | null;
 }
 
@@ -386,7 +395,7 @@ export interface ClaimInspection {
     /** 차감했던 반품 배송비 환원 — 귀책 변경 */
     returnFeeRestored: number;
   };
-  /** 교환 사유 번복 결제 — 결제는 재발송 배송비 결제와 같은 API. 기한 멈춤은 상세의 `reshipFee`에만 있다 */
+  /** 교환 사유 번복 결제 — 결제는 재발송 배송비 결제와 같은 API */
   payment: {
     reshipFee: number;
     collectFreight: number;
@@ -394,6 +403,8 @@ export interface ClaimInspection {
     status: ClaimChargeStatus;
     dueDate: string | null;
     overdue: boolean;
+    /** 이의를 확인하는 동안 기한이 멈췄다 — 값이 없는 서버면 상세의 `reshipFee`를 본다 */
+    deadlinePaused?: boolean;
   } | null;
   /** 운임 환급 수단 — 환급이 없으면 null */
   refundSplit: {

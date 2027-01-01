@@ -53,17 +53,22 @@ export default function ClaimInvoiceView() {
   const { data: carriers = CONSUMER_CARRIERS } = useGetDeliveryCarriers();
   const { close: closeSheet } = useBottomSheetContext();
 
-  const [carrier, setCarrier] = useState<DeliveryCarrierCode | null>(params.carrier ?? null);
+  const [pickedCarrier, setPickedCarrier] = useState<DeliveryCarrierCode | null>(params.carrier ?? null);
   const [trackingNumber, setTrackingNumber] = useState(params.trackingNumber ?? "");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const handlePickCarrier = useCallback(
     (code: DeliveryCarrierCode) => {
-      setCarrier(code);
+      setPickedCarrier(code);
       closeSheet();
     },
     [closeSheet]
   );
+
+  const registered = detail?.info.collectionInvoice;
+  // 처음 등록할 때는 받았던 택배사를 미리 골라 둔다
+  const receivedCarrier = registered ? null : detail?.info.receivedCarrier;
+  const carrier = pickedCarrier ?? receivedCarrier?.code ?? null;
 
   const { open: openCarrierSheet } = useBottomSheet({
     id: CARRIER_SHEET_ID,
@@ -72,10 +77,10 @@ export default function ClaimInvoiceView() {
   });
 
   // 선택지에서 빠진 택배사(일양로지스)로 이미 등록된 송장을 고칠 때는 상세의 이름을 쓴다
-  const registered = detail?.info.collectionInvoice;
   const carrierLabel =
     carriers.find(item => item.code === carrier)?.label ??
-    (registered?.carrier === carrier ? registered?.carrierLabel : undefined);
+    (registered?.carrier === carrier ? registered?.carrierLabel : undefined) ??
+    (receivedCarrier?.code === carrier ? receivedCarrier?.label : undefined);
   const canSubmit = !!carrier && trackingNumber.trim().length > 0;
 
   const handleSubmit = useCallback(async () => {

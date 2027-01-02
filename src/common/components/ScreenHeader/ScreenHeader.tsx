@@ -17,10 +17,12 @@ interface ScreenHeaderProps {
   count?: number;
   onPressBack: () => void;
   renderRight?: ReactNode;
+  /** 제목 가운데 정렬 — 공지사항만 쓴다(어드민 시안 09 E1). 오른쪽 버튼과 함께 쓰지 않는다 */
+  centerTitle?: boolean;
 }
 
 export default function ScreenHeader(props: ScreenHeaderProps) {
-  const { title, count, onPressBack, renderRight } = props;
+  const { title, count, onPressBack, renderRight, centerTitle = false } = props;
 
   return (
     <>
@@ -39,7 +41,13 @@ export default function ScreenHeader(props: ScreenHeaderProps) {
           </TouchableOpacity>
 
           <Typography
-            style={{ fontSize: 16, fontWeight: "600", lineHeight: 16, letterSpacing: -0.3 }}
+            style={{
+              fontSize: 16,
+              fontWeight: "600",
+              lineHeight: 16,
+              letterSpacing: -0.3,
+              textAlign: centerTitle ? "center" : "left",
+            }}
             className="min-w-0 flex-1 text-ink"
             numberOfLines={1}
           >
@@ -48,6 +56,8 @@ export default function ScreenHeader(props: ScreenHeaderProps) {
           </Typography>
 
           {renderRight}
+          {/* 뒤로 버튼(2 + 46)과 같은 폭을 오른쪽에도 둔다(36 + 12) */}
+          {centerTitle && <View style={{ width: 36 }} />}
         </View>
       </View>
       <SuspensionBanner />

@@ -9,8 +9,8 @@ import { SkeletonBlock } from "@/common/components/Skeleton/Skeleton";
 export default function NoticeRowSkeleton() {
   return (
     <View className="border-t-[0.5px] border-dividerProduct px-14 py-16">
-      <SkeletonBlock width={64} height={9} sub />
-      <SkeletonBlock width="68%" height={12} style={{ marginTop: 11 }} />
+      <SkeletonBlock width={64} height={9} sub style={{ marginTop: 4.5 }} />
+      <SkeletonBlock width="68%" height={12} style={{ marginTop: 14, marginBottom: 4.5 }} />
     </View>
   );
 }

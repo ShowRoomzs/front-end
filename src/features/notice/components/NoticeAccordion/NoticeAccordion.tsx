@@ -3,7 +3,6 @@ import { useState } from "react";
 import { TouchableOpacity, View } from "react-native";
 import Animated from "react-native-reanimated";
 
-import Badge from "@/common/components/Badge/Badge";
 import ExpandChevron from "@/common/components/ExpandChevron/ExpandChevron";
 import Skeleton, { SkeletonBlock } from "@/common/components/Skeleton/Skeleton";
 import Typography from "@/common/components/Typography/Typography";
@@ -22,7 +21,7 @@ import { hasNoticeHtml } from "@/features/terms/utils/termsHtml";
  * 태그가 없는 옛 공지는 줄바꿈을 살려 글자로 그린다.
  *
  * [중요]는 로즈 채움 배지다 — 공지 목록에서 지금 꼭 읽어야 하는 것을 가리키는 신호라
- * 배지 규격(R8 · 11/600)을 그대로 쓴다. 날짜는 그 옆에 한 단계 흐리게 둔다.
+ * 이 화면만의 작은 딱지(R4 · 좌우 6 · 줄 높이 18, 어드민 시안 09 E1)를 쓴다. 날짜는 그 옆에 한 단계 흐리게 둔다.
  */
 interface NoticeAccordionProps {
   item: NoticeListItem;
@@ -44,14 +43,23 @@ export default function NoticeAccordion(props: NoticeAccordionProps) {
       >
         <View className="min-w-0 flex-1">
           <View className="flex-row items-center" style={{ gap: 6 }}>
-            {item.pinned && <Badge label="중요" variant="rose" />}
-            <Typography style={{ fontSize: 11.5, lineHeight: 11.5 }} className="text-gray45">
+            {item.pinned && (
+              <View className="bg-rose" style={{ borderRadius: 4, paddingHorizontal: 6 }}>
+                <Typography
+                  style={{ fontSize: 11, fontWeight: "600", lineHeight: 18 }}
+                  className="text-white"
+                >
+                  중요
+                </Typography>
+              </View>
+            )}
+            <Typography style={{ fontSize: 11.5, lineHeight: 18 }} className="text-gray45">
               {dayjs(item.createdDate).format("YYYY.MM.DD")}
             </Typography>
           </View>
 
           <Typography
-            style={{ fontSize: 14.5, fontWeight: isOpen ? "600" : "500", lineHeight: 21, marginTop: 7 }}
+            style={{ fontSize: 14.5, fontWeight: isOpen ? "600" : "500", lineHeight: 21, marginTop: 5 }}
             className="text-ink"
           >
             {item.title}
@@ -59,7 +67,7 @@ export default function NoticeAccordion(props: NoticeAccordionProps) {
         </View>
 
         {/* 제목 줄에 시선이 맞도록 아래로 내린다 — 배지·날짜 줄이 위에 한 줄 더 있다 */}
-        <View style={{ marginTop: 22 }}>
+        <View style={{ marginTop: 26 }}>
           <ExpandChevron expanded={isOpen} size={14} color="#C7C7C7" />
         </View>
       </TouchableOpacity>

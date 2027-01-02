@@ -76,7 +76,14 @@ export default function ProductDetailInquiry(props: ProductDetailInquiryProps) {
         >
           {"상품 문의"}
           {/* 건수는 제목과 한 덩어리로 읽히되 색으로만 위계를 낮춘다 — 0이면 적지 않는다 */}
-          {totalCount > 0 && <Typography className="text-gray45">{` ${totalCount}`}</Typography>}
+          {totalCount > 0 && (
+            <Typography
+              style={{ fontSize: 15, fontWeight: "700", lineHeight: 15, letterSpacing: -0.2 }}
+              className="text-gray45"
+            >
+              {` ${totalCount}`}
+            </Typography>
+          )}
         </Typography>
 
         {suspension ? (
@@ -88,7 +95,13 @@ export default function ProductDetailInquiry(props: ProductDetailInquiryProps) {
             onPress={handlePressHeaderWrite}
             activeOpacity={0.55}
             className="flex-row items-center"
-            style={{ gap: 3, paddingVertical: 10, paddingHorizontal: 4, margin: -10 }}
+            style={{
+              gap: 3,
+              paddingVertical: 10,
+              paddingHorizontal: 4,
+              marginVertical: -10,
+              marginHorizontal: -4,
+            }}
           >
             <Typography
               style={{ fontSize: 12.5, fontWeight: "600", lineHeight: 12.5 }}

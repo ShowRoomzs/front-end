@@ -1,12 +1,12 @@
+import { BottomSheetView } from "@gorhom/bottom-sheet";
 import { RouteProp, useRoute } from "@react-navigation/native";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { KeyboardAvoidingView, Platform, ScrollView, TextInput, TouchableOpacity, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Circle, Path } from "react-native-svg";
 
-import { ChevronDownIcon } from "@/common/components/DsIcon/icons";
+import { CheckIcon, ChevronDownIcon } from "@/common/components/DsIcon/icons";
 import ScreenHeader from "@/common/components/ScreenHeader/ScreenHeader";
-import SheetList from "@/common/components/SheetList/SheetList";
 import Skeleton from "@/common/components/Skeleton/Skeleton";
 import Typography from "@/common/components/Typography/Typography";
 import { BUSINESS_INFO } from "@/common/constants/business";
@@ -137,15 +137,7 @@ export default function CheckoutView() {
 
   const { open: openMemoSheet } = useBottomSheet({
     id: MEMO_SHEET_ID,
-    render: (
-      <SheetList
-        title="배송 요청사항"
-        items={memoOptions.map(option => ({ value: option, label: option }))}
-        mode="select"
-        selectedValue={memoPreset ?? undefined}
-        onSelect={handleSelectMemo}
-      />
-    ),
+    render: <MemoSheet options={memoOptions} selected={memoPreset} onSelect={handleSelectMemo} />,
     sheetProps: { enableDynamicSizing: true, snapPoints: undefined },
   });
 
@@ -360,7 +352,12 @@ export default function CheckoutView() {
           <SectionTitle
             title="배송지"
             right={
-              hasAddress ? <SmallOutlineButton label="변경" onPress={handlePressChangeAddress} /> : undefined
+              hasAddress ? (
+                // 시안 C9: 버튼(30)이 제목 줄 높이를 키우지 않게 위아래로 넘친다
+                <View style={{ marginVertical: -8 }}>
+                  <SmallOutlineButton label="변경" onPress={handlePressChangeAddress} />
+                </View>
+              ) : undefined
             }
           />
 
@@ -632,5 +629,53 @@ export default function CheckoutView() {
         />
       </View>
     </KeyboardAvoidingView>
+  );
+}
+
+/** 배송 요청사항 시트(시안 C9) — 고른 줄은 카드사 시트처럼 틴트 배경 + 체크로 표시한다 */
+function MemoSheet(props: {
+  options: Array<string>;
+  selected: string | null;
+  onSelect: (option: string) => void;
+}) {
+  const { options, selected, onSelect } = props;
+  const { bottom } = useSafeAreaInsets();
+
+  return (
+    <BottomSheetView style={{ paddingBottom: Math.max(bottom, 20) }}>
+      <Typography
+        style={{ fontSize: 15, fontWeight: "600", lineHeight: 21 }}
+        className="px-20 pb-12 text-center text-ink"
+      >
+        배송 요청사항
+      </Typography>
+
+      {options.map((option, ix) => {
+        const isSelected = option === selected;
+
+        return (
+          <TouchableOpacity
+            key={option}
+            onPress={() => onSelect(option)}
+            activeOpacity={0.55}
+            className="flex-row items-center justify-between px-20"
+            style={{
+              paddingVertical: 16,
+              gap: 12,
+              backgroundColor: isSelected ? "#FEF4F6" : "#FFFFFF",
+              ...(ix > 0 ? { borderTopWidth: 0.5, borderTopColor: "#F0F0F0" } : null),
+            }}
+          >
+            <Typography
+              style={{ fontSize: 15, fontWeight: isSelected ? "600" : "400", lineHeight: 20.25 }}
+              className={isSelected ? "text-ink" : "text-ink76"}
+            >
+              {option}
+            </Typography>
+            {isSelected && <CheckIcon size={19} />}
+          </TouchableOpacity>
+        );
+      })}
+    </BottomSheetView>
   );
 }

@@ -161,7 +161,7 @@ export default function PostDetailView() {
                 <PostProductList
                   products={groupBuy.products}
                   isClosed={groupBuy.status === "CLOSED"}
-                  expandedByDefault
+                  placement="detail"
                   onPressProduct={handlePressProduct}
                 />
               </>

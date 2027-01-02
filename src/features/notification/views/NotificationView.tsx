@@ -7,7 +7,7 @@ import Svg, { Path } from "react-native-svg";
 import Avatar from "@/common/components/Avatar/Avatar";
 import ComingSoonView from "@/common/components/ComingSoon/ComingSoonView";
 import DevMockSwitch from "@/common/components/DevMockSwitch/DevMockSwitch";
-import { BellIcon, ChatDotsIcon, DocumentIcon } from "@/common/components/DsIcon/icons";
+import { ChatDotsIcon, DocumentIcon } from "@/common/components/DsIcon/icons";
 import EmptyState from "@/common/components/EmptyState/EmptyState";
 import ScreenHeader from "@/common/components/ScreenHeader/ScreenHeader";
 import { SkeletonBlock, SkeletonOverlay, SkeletonRepeat } from "@/common/components/Skeleton/Skeleton";
@@ -50,6 +50,9 @@ const DEV_NOTIFICATION_OPTIONS: Array<{ value: DevNotificationMock; label: strin
   { value: "OS_OFF", label: "기기 알림 꺼짐" },
   { value: "AD_OFF", label: "광고 미동의" },
 ];
+
+/** 배송 추적이 멈춰 재발송 · 환불을 골라야 하는 알림(「처리 방법 선택 필요」) */
+const TODO_TYPE_WITHOUT_DUE = "ORDER_STALL_CHOICE_OPENED";
 
 const EMPTY_PAGE: NotificationListResponse = {
   content: [],
@@ -256,7 +259,7 @@ export default function NotificationView() {
             ListEmptyComponent={
               <EmptyState
                 fill
-                icon={<BellIcon size={50} color="#D8D8DA" />}
+                icon={<EmptyBellIcon />}
                 title="아직 받은 알림이 없어요"
                 description={"주문 · 배송 소식과 팔로우한 쇼룸의\n새 공구를 여기서 알려드려요"}
               />
@@ -295,6 +298,16 @@ function NotificationRowSkeleton() {
         <SkeletonBlock width="18%" height={9} sub />
       </View>
     </View>
+  );
+}
+
+/** 빈 화면의 종 — 큰 그림은 선을 1.2로 가늘게 쓴다(시안 C11 1b) */
+function EmptyBellIcon() {
+  return (
+    <Svg width={50} height={50} viewBox="0 0 24 24" fill="none" stroke="#D8D8DA" strokeWidth={1.2}>
+      <Path d="M6 9.6a6 6 0 0 1 12 0v4.9l1.6 3H4.4l1.6-3z" />
+      <Path d="M9.8 20.4h4.4" />
+    </Svg>
   );
 }
 
@@ -349,6 +362,8 @@ function NotificationRow(props: { item: NotificationItem; isUnread: boolean; onP
   const emphasisAt = item.emphasis ? item.title.indexOf(item.emphasis) : -1;
   const before = emphasisAt >= 0 ? item.title.slice(0, emphasisAt) : item.title;
   const after = emphasisAt >= 0 ? item.title.slice(emphasisAt + (item.emphasis?.length ?? 0)) : "";
+  // 처리 방법 선택은 서버가 기한을 모르면 `todoDueAt` 없이 보낸다 — 그래도 할 일이라 로즈로 둔다(시안 C11)
+  const isTodo = !!item.todoDueAt || item.type === TODO_TYPE_WITHOUT_DUE;
 
   return (
     <TouchableOpacity
@@ -385,11 +400,11 @@ function NotificationRow(props: { item: NotificationItem; isUnread: boolean; onP
           <Typography
             style={{
               fontSize: 12.5,
-              fontWeight: item.todoDueAt ? "600" : "400",
+              fontWeight: isTodo ? "600" : "400",
               lineHeight: 17.5,
               marginTop: 4,
             }}
-            className={item.todoDueAt ? "text-roseText" : "text-gray45"}
+            className={isTodo ? "text-roseText" : "text-gray45"}
           >
             {/* 할 일 기한은 UTC 순간(`…Z`, 한국 23:59:59 = 14:59:59Z) — 한국 날짜로 옮겨 읽는다 */}
             {item.todoDueAt ? `${item.body} · ${formatMonthDay(item.todoDueAt)}까지` : item.body}

@@ -15,6 +15,7 @@ import { useMypageNavigation } from "@/common/router";
 import { MYPAGE_ROUTES } from "@/common/router/routes";
 import { useGetFaqCategories, useGetFaqList } from "@/features/faq/hooks/useGetFaq";
 import FaqRowSkeleton from "@/features/mypage/components/FaqRowSkeleton/FaqRowSkeleton";
+import EmptySearchIcon from "@/features/search/components/EmptySearchIcon/EmptySearchIcon";
 
 /**
  * C16 고객센터 — FAQ(운영자 게시 정적 콘텐츠) + 하단 고정 [1:1 문의하기].
@@ -25,7 +26,7 @@ import FaqRowSkeleton from "@/features/mypage/components/FaqRowSkeleton/FaqRowSk
  * 원래 액션을 이어서 실행한다.
  */
 const ALL_CATEGORY = "ALL";
-const BOTTOM_CTA_HEIGHT = 76;
+const BOTTOM_CTA_HEIGHT = 90;
 
 export default function CustomerCenterView() {
   const navigation = useMypageNavigation();
@@ -107,7 +108,7 @@ export default function CustomerCenterView() {
           >
             {visibleFaqs.length === 0 ? (
               <View className="items-center px-40 pb-60 pt-56">
-                <SearchIcon size={50} color="#D8D8DA" />
+                <EmptySearchIcon />
                 <Typography
                   style={{ fontSize: 15.5, fontWeight: "600", lineHeight: 23.25, marginTop: 18 }}
                   className="text-center text-ink"
@@ -134,7 +135,7 @@ export default function CustomerCenterView() {
 
       <View
         className="absolute bottom-0 left-0 right-0 border-t-[0.5px] border-divider bg-white px-14 pt-12"
-        style={{ paddingBottom: bottom + 12 }}
+        style={{ paddingBottom: bottom + 26 }}
         onLayout={toastAnchor}
       >
         <TouchableOpacity

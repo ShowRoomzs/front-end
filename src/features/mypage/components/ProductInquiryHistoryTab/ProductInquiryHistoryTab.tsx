@@ -117,7 +117,7 @@ export default function ProductInquiryHistoryTab() {
     <PagingList<ProductInquiryHistory>
       data={inquiries}
       pageInfo={pageInfo}
-      ItemSeparatorComponent={() => <View className="h-0.5 bg-dividerProduct" />}
+      ItemSeparatorComponent={() => <View className="border-t-[0.5px] border-dividerProduct" />}
       isLoading={isFetching}
       skeleton={<InquiryHistoryItemSkeleton />}
       skeletonCount={6}

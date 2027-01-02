@@ -3,7 +3,6 @@ import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 import { ScrollView, View } from "react-native";
 
-import Accordion from "@/common/components/Accordion/Accordion";
 import DevMockSwitch from "@/common/components/DevMockSwitch/DevMockSwitch";
 import LoadGate from "@/common/components/LoadGate/LoadGate";
 import ScreenHeader from "@/common/components/ScreenHeader/ScreenHeader";
@@ -22,6 +21,7 @@ import {
   UnderlineLink,
 } from "@/features/order/components/OrderParts/OrderParts";
 import { TrackingSkeleton } from "@/features/order/components/OrderSkeletons/OrderSkeletons";
+import TrackingFaqRow from "@/features/order/components/TrackingFaqRow/TrackingFaqRow";
 import {
   CarrierButtons,
   CarrierRows,
@@ -302,8 +302,8 @@ export default function DeliveryTrackingView() {
               <Band marginTop={22} />
               <SectionTitle title="배송 관련 안내" />
               <View style={{ paddingTop: 8 }}>
-                {buildFaq(tracking?.item.shipLeadBusinessDays).map(faq => (
-                  <Accordion key={faq.q} title={faq.q} body={faq.a} withMarker={false} />
+                {buildFaq(tracking?.item.shipLeadBusinessDays).map((faq, ix) => (
+                  <TrackingFaqRow key={faq.q} question={faq.q} answer={faq.a} isFirst={ix === 0} />
                 ))}
               </View>
             </>

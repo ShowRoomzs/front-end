@@ -329,7 +329,7 @@ export default function WithdrawalConfirmView() {
           disabled={isBlocked}
           activeOpacity={0.55}
           className="flex-row items-start pb-14"
-          style={{ gap: 10, opacity: isBlocked ? 0.5 : 1 }}
+          style={{ gap: 10 }}
         >
           <View
             className="items-center justify-center rounded-full"

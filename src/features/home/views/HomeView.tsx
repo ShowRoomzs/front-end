@@ -6,7 +6,7 @@ import { BOTTOM_TABS_HEIGHT } from "@/common/components/BottomTabs/config";
 import ErrorState from "@/common/components/ErrorState/ErrorState";
 import GroupBand from "@/common/components/GroupBand/GroupBand";
 import PagingList from "@/common/components/PagingList/PagingList";
-import SectionLabel from "@/common/components/SectionLabel/SectionLabel";
+import Typography from "@/common/components/Typography/Typography";
 import { usePermissionPress } from "@/common/hooks/usePermissionPress";
 import { useMainNavigation } from "@/common/router";
 import { COMMON_ROUTES, ROOT_ROUTES } from "@/common/router/routes";
@@ -46,7 +46,7 @@ import { FeedItem } from "@/features/post/types/post";
  * "모두 확인했어요" 블록을 둔다. 구버전 서버라 값이 없으면 피드가 비었는지로 판정한다.
  */
 type FeedRow =
-  | { key: string; type: "post"; item: FeedItem; isRecommended: boolean }
+  | { key: string; type: "post"; item: FeedItem; isLast: boolean; isRecommended: boolean }
   | { key: string; type: "caughtUp" }
   | { key: string; type: "emptyFollowing" }
   | { key: string; type: "band" }
@@ -110,12 +110,15 @@ export default function HomeView() {
       return true;
     };
 
-    const followingRows: Array<FeedRow> = followingFeed.content.filter(isFirstSeen).map(item => ({
-      key: `following-${item.post.postId}`,
-      type: "post",
-      item,
-      isRecommended: false,
-    }));
+    const followingRows: Array<FeedRow> = followingFeed.content
+      .filter(isFirstSeen)
+      .map((item, index, items) => ({
+        key: `following-${item.post.postId}`,
+        type: "post",
+        item,
+        isLast: isFollowingExhausted && index === items.length - 1,
+        isRecommended: false,
+      }));
 
     // 팔로잉을 아직 더 받아올 게 남아 있으면 추천을 붙이지 않는다 — 아래로 계속 팔로잉이 이어진다.
     // 비로그인은 팔로잉을 받지 않아(빈 목록 · 다음 없음) 곧바로 추천으로 넘어간다
@@ -123,12 +126,15 @@ export default function HomeView() {
       return followingRows;
     }
 
-    const recommendedRows: Array<FeedRow> = recommendedFeed.content.filter(isFirstSeen).map(item => ({
-      key: `recommended-${item.post.postId}`,
-      type: "post",
-      item,
-      isRecommended: true,
-    }));
+    const recommendedRows: Array<FeedRow> = recommendedFeed.content
+      .filter(isFirstSeen)
+      .map((item, index, items) => ({
+        key: `recommended-${item.post.postId}`,
+        type: "post",
+        item,
+        isLast: !recommendedFeed.pageInfo?.hasNext && index === items.length - 1,
+        isRecommended: true,
+      }));
 
     if (recommendedRows.length === 0) {
       return followingRows;
@@ -157,6 +163,7 @@ export default function HomeView() {
     hasFollowingPosts,
     isFollowingExhausted,
     recommendedFeed.content,
+    recommendedFeed.pageInfo?.hasNext,
   ]);
 
   const handlePressSearch = useCallback(() => {
@@ -193,6 +200,7 @@ export default function HomeView() {
           return (
             <PostCard
               item={item.item}
+              isLast={item.isLast}
               onPressPost={handlePressPost}
               onPressShowroom={handlePressShowroom}
               onPressFollow={handlePressFollow}
@@ -209,8 +217,10 @@ export default function HomeView() {
           return <GroupBand height={5} />;
         case "sectionLabel":
           return (
-            <View className="bg-white">
-              <SectionLabel label={item.label} className="pb-4 pt-18" />
+            <View className="bg-white px-14 pb-4 pt-18">
+              <Typography style={{ fontSize: 12, fontWeight: "600", lineHeight: 12 }} className="text-gray55">
+                {item.label}
+              </Typography>
             </View>
           );
       }

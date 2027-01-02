@@ -37,6 +37,7 @@ export default function RoleBadge(props: RoleBadgeProps) {
   return (
     <LinearGradient
       colors={INFLUENCER_TINT}
+      locations={[0, 0.62, 1]}
       start={{ x: 0, y: 0 }}
       end={{ x: 1, y: 0 }}
       style={{ alignSelf: "flex-start", borderRadius: 8, paddingHorizontal: 9, paddingVertical: 4 }}

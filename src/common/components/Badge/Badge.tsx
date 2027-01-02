@@ -30,7 +30,12 @@ export default function Badge(props: BadgeProps) {
 
   return (
     <View className={cn("self-start rounded-base px-8 py-4", variantClass.box, className)}>
-      <Typography variant="badge" className={variantClass.text}>
+      {/* 대가관계 표시만 500 — 공구 신호 · 마감은 600(시안 C1) */}
+      <Typography
+        variant="badge"
+        style={variant === "neutral" ? { fontWeight: "500" } : undefined}
+        className={variantClass.text}
+      >
         {label}
       </Typography>
     </View>

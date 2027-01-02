@@ -44,10 +44,13 @@ export default function PurchaseBlockedModal(props: PurchaseBlockedModalProps) {
 
   return (
     <Modal visible={blockedBy !== null} transparent animationType="fade" onRequestClose={onClose}>
-      <View className="flex-1 items-center justify-center bg-black/45 px-32">
+      <View
+        className="flex-1 items-center justify-center px-32"
+        style={{ backgroundColor: "rgba(0, 0, 0, 0.45)" }}
+      >
         <View className="w-full overflow-hidden rounded-base bg-white">
           <View className="items-center px-22 pb-20 pt-26">
-            <View className="mb-14 size-44 items-center justify-center rounded-full bg-fill">
+            <View className="mb-14 h-44 w-44 items-center justify-center rounded-full bg-fill">
               <ClockIcon />
             </View>
 
@@ -77,7 +80,7 @@ export default function PurchaseBlockedModal(props: PurchaseBlockedModalProps) {
                     lineHeight: 18.2,
                     textDecorationLine: "line-through",
                   }}
-                  className="text-gray55"
+                  className="text-center text-gray55"
                 >
                   {optionLabel}
                 </Typography>

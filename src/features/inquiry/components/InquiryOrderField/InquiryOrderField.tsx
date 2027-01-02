@@ -31,7 +31,7 @@ export interface InquiryOrderSelection {
   /** 「2026.08.03」 — 없으면(주문 상세에서 번호만 넘겨받은 경우) 번호만 적는다 */
   dateLabel: string | null;
   productName: string | null;
-  /** 브랜드 · 옵션 */
+  /** 브랜드 · 옵션 · 수량 */
   subLabel: string | null;
   thumbnailUrl: string | null;
 }
@@ -61,7 +61,9 @@ export function toInquiryOrderSelection(order: OrderCard): InquiryOrderSelection
     orderNumber: order.orderNumber,
     dateLabel: formatInquiryOrderDate(order.orderedAt),
     productName: first ? `${first.productName}${rest > 0 ? ` 외 ${rest}건` : ""}` : null,
-    subLabel: first ? [first.brandName, first.optionName].filter(Boolean).join(" · ") || null : null,
+    subLabel: first
+      ? [first.brandName, first.optionName, `${first.quantity}개`].filter(Boolean).join(" · ") || null
+      : null,
     thumbnailUrl: first?.thumbnailUrl ?? null,
   };
 }
@@ -287,12 +289,14 @@ function InquiryOrderSheet(props: InquiryOrderSheetProps) {
                     >
                       {selection.productName}
                     </Typography>
-                    {!!order.items[0]?.optionName && (
+                    {!!order.items[0] && (
                       <Typography
                         style={{ fontSize: 12.5, lineHeight: 17.5, marginTop: 4 }}
                         className="text-gray45"
                       >
-                        {order.items[0].optionName}
+                        {[order.items[0].optionName, `${order.items[0].quantity}개`]
+                          .filter(Boolean)
+                          .join(" · ")}
                       </Typography>
                     )}
                   </View>

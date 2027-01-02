@@ -1,13 +1,12 @@
 import { BottomSheetScrollView } from "@gorhom/bottom-sheet";
 import { produce } from "immer";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { TouchableOpacity, View } from "react-native";
+import { Platform, TouchableOpacity, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import Typography from "@/common/components/Typography/Typography";
 import { SheetApi } from "@/common/providers/BottomSheetProvider/context";
 import {
-  BOTTOM_SHEET_GAP,
   OPTION_SHEET_ITEM_GAP,
   PRODUCT_OPTION_BOTTOM_SHEET_PADDING,
 } from "@/features/product/components/ProductOptionBottomSheet/config";
@@ -137,11 +136,14 @@ export default function ProductOptionBottomSheet(props: ProductOptionBottomSheet
     onPressBuy();
   }, [onPressBuy, sheetApi]);
 
+  // 시안 C7: 드롭다운마다 아래 8이 붙고, 선택 줄은 붙지 않는다 — 고른 줄이 있으면 총액 줄까지의 14가 전부다
+  const bodyGap = hasSelectedVariants ? 0 : OPTION_SHEET_ITEM_GAP;
+
   return (
     <View style={{ maxHeight: PRODUCT_OPTION_BOTTOM_SHEET_MAX_HEIGHT }}>
       <BottomSheetScrollView
         contentContainerStyle={{
-          paddingBottom: BOTTOM_SHEET_GAP + footerHeight,
+          paddingBottom: Platform.OS === "web" ? 0 : bodyGap + footerHeight,
         }}
       >
         {/*
@@ -164,16 +166,24 @@ export default function ProductOptionBottomSheet(props: ProductOptionBottomSheet
               groupBuyId={groupBuyId}
             />
           ))}
-          {selectedVariants.map(variant => (
-            <VariantCard
-              key={variant.variantId}
-              variant={variant}
-              canRemove={hasOptionGroups}
-              onRemove={() => handleRemoveVariant(variant.variantId)}
-              onChangeCount={count => handleChangeVariantCount(variant.variantId, count)}
-            />
+          {selectedVariants.map((variant, ix) => (
+            // 시안 C7: 첫 선택 줄은 위쪽(드롭다운 아래 8)에 8을 더해 고르는 칸과 고른 결과를 가른다
+            <View key={variant.variantId} style={{ marginTop: ix === 0 ? OPTION_SHEET_ITEM_GAP : 0 }}>
+              <VariantCard
+                variant={variant}
+                canRemove={hasOptionGroups}
+                onRemove={() => handleRemoveVariant(variant.variantId)}
+                onChangeCount={count => handleChangeVariantCount(variant.variantId, count)}
+              />
+            </View>
           ))}
         </View>
+        {/*
+          웹은 여백(padding) 변화를 시트의 동적 높이가 알아채지 못한다 — 옵션을 고르면 아래에 총액 줄이 생겨
+          하단 영역이 커지는데 시트는 처음 높이에 머물러 [장바구니] · [바로 구매]가 화면 밖으로 잘렸다.
+          같은 높이를 빈 칸으로 넣으면 내용 높이 변화로 잡혀 시트가 따라 커진다
+        */}
+        {Platform.OS === "web" && <View style={{ height: bodyGap + footerHeight }} />}
       </BottomSheetScrollView>
       <View
         onLayout={e => setFooterHeight(e.nativeEvent.layout.height)}

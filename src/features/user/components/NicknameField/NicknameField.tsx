@@ -21,6 +21,8 @@ interface NicknameFieldProps {
   placeholder?: string;
   label?: string;
   autoFocus?: boolean;
+  /** 입력 칸과 메시지 사이 — 가입 7 · 닉네임 변경 8(시안) */
+  messageGap?: number;
 }
 
 /** tailwind의 success · roseText 와 같은 값. 색을 style로 직접 넣어야 해 상수로 둔다 */
@@ -37,6 +39,7 @@ export default function NicknameField(props: NicknameFieldProps) {
     placeholder = "한글·영문·숫자 2~10자",
     label = "닉네임",
     autoFocus = false,
+    messageGap = 7,
   } = props;
 
   const getMessageColor = () => {
@@ -76,7 +79,7 @@ export default function NicknameField(props: NicknameFieldProps) {
       </View>
 
       {/* 메시지 줄 높이를 고정해, 상태가 바뀌어도 아래 내용이 밀리지 않게 한다 */}
-      <View style={{ marginTop: 7, minHeight: 18 }}>
+      <View style={{ marginTop: messageGap, minHeight: 18 }}>
         <Typography style={{ fontSize: 11.5, lineHeight: 18.4, color: messageColor }}>{message}</Typography>
       </View>
     </View>

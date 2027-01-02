@@ -16,6 +16,7 @@ export const markPhotoParagraphs = (html: string) =>
 
 /**
  * 사진은 여백 · 둥근 모서리 없이 화면 너비 끝까지, 이어진 사진은 붙인다. 글과의 간격은 그대로 둔다.
+ * 사진으로 시작하는 설명은 탭 줄 바로 아래에 붙인다(시안 C7) — 본문 위쪽 여백만큼 끌어올린다.
  * 판매자 HTML에 크기 · 여백이 적혀 있어도 이 모양이 이긴다. 표 · 목록 · 인용 안의 사진은 그 칸에 맞춘다.
  */
 export const DESCRIPTION_IMAGE_CSS = `
@@ -31,4 +32,5 @@ export const DESCRIPTION_IMAGE_CSS = `
   img + br { display: none; }
   p[data-photo] { margin-top: 0 !important; margin-bottom: 0 !important; }
   p[data-photo] + :not([data-photo]) { margin-top: 8px; }
+  body > img:first-child, body > p[data-photo]:first-child { margin-top: -${DESCRIPTION_PADDING}px !important; }
 `;

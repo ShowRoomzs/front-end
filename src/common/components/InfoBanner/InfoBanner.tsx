@@ -32,10 +32,11 @@ export default function InfoBanner(props: InfoBannerProps) {
   }
 
   return (
-    <View className={cn("flex-row rounded-base bg-band px-13 py-12", className)} style={{ gap: 8 }}>
-      <View style={{ marginTop: 1 }}>
-        <ShoppingBagIcon size={18} />
-      </View>
+    <View
+      className={cn("flex-row items-center rounded-base bg-band px-13 py-12", className)}
+      style={{ gap: 9 }}
+    >
+      <ShoppingBagIcon size={18} />
       <Typography variant="infoBody" className="flex-1 text-ink76">
         {message}
       </Typography>

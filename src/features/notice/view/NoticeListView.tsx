@@ -23,7 +23,7 @@ export default function NoticeListView() {
 
   return (
     <View className="flex-1 bg-white">
-      <ScreenHeader title="공지사항" onPressBack={navigation.goBack} />
+      <ScreenHeader title="공지사항" centerTitle onPressBack={navigation.goBack} />
       <PagingList<NoticeListItem>
         data={notices}
         pageInfo={pageInfo}

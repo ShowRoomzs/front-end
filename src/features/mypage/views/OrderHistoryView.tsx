@@ -5,6 +5,7 @@ import Svg, { Path } from "react-native-svg";
 
 import { ChevronRightIcon } from "@/common/components/DsIcon/icons";
 import EmptyState from "@/common/components/EmptyState/EmptyState";
+import ErrorState from "@/common/components/ErrorState/ErrorState";
 import ScreenHeader from "@/common/components/ScreenHeader/ScreenHeader";
 import Skeleton, { SkeletonOverlay, SkeletonRepeat } from "@/common/components/Skeleton/Skeleton";
 import Typography from "@/common/components/Typography/Typography";
@@ -35,8 +36,17 @@ export default function OrderHistoryView() {
   const navigation = useMypageNavigation();
   const { navigate: navigateTab } = useBottomTab();
   const { open, handleItemAction, openCancelDetail } = useOrderNavigation();
-  const { content, isLoading, isRefetching, refetch, hasNextPage, fetchNextPage, isFetchingNextPage } =
-    useGetOrderList();
+  const {
+    content,
+    isLoading,
+    isError,
+    error,
+    isRefetching,
+    refetch,
+    hasNextPage,
+    fetchNextPage,
+    isFetchingNextPage,
+  } = useGetOrderList();
 
   // 상세에서 취소·반품을 하고 돌아오면 상태가 바뀌어 있다
   useFocusEffect(
@@ -134,7 +144,10 @@ export default function OrderHistoryView() {
           }
           ListEmptyComponent={
             // 받는 동안은 위에 겹친 스켈레톤이 맡는다 — 「없어요」가 비치지 않게 비워 둔다
-            isLoading ? null : (
+            isLoading ? null : isError ? (
+              // 못 받은 것을 「내역이 없어요」로 보이면 주문이 사라진 줄 안다
+              <ErrorState error={error} onRetry={() => void refetch()} />
+            ) : (
               <EmptyState
                 fill
                 icon={

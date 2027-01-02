@@ -197,6 +197,7 @@ export default function OrderCancelView() {
               style={ix > 0 ? { borderTopWidth: 0.5, borderTopColor: "#F0F0F0" } : undefined}
             >
               <ProductLine
+                layout="cancel"
                 thumbnailUrl={item.thumbnailUrl}
                 brand={item.brand}
                 name={item.productName}
@@ -235,7 +236,7 @@ export default function OrderCancelView() {
             {reason === "기타" && (
               <View
                 className="rounded-base border-[1px] border-borderButton p-12"
-                style={{ marginTop: 4, minHeight: 80 }}
+                style={{ marginTop: 4, minHeight: 106 }}
               >
                 <TextInput
                   value={etcText}

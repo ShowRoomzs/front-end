@@ -70,6 +70,7 @@ export default function NicknameChangeView() {
               message={message}
               placeholder="새 닉네임을 입력해 주세요"
               autoFocus
+              messageGap={8}
             />
           </View>
         </ScrollView>

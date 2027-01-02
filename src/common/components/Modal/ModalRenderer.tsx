@@ -66,9 +66,9 @@ export default function ModalRenderer() {
             <View
               className="items-center justify-center self-center rounded-full"
               style={{
-                width: 46,
-                height: 46,
-                marginBottom: 15,
+                width: 44,
+                height: 44,
+                marginBottom: 14,
                 backgroundColor: currentModal.iconBackgroundColor ?? "#F4F4F5",
               }}
             >

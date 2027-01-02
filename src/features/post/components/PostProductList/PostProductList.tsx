@@ -12,28 +12,38 @@ import { PostProduct } from "@/features/post/types/post";
  * 좌우 여백이 22다 — 상품 관련 액션은 안쪽 여백, 게시물 액션(좋아요)은 바깥 여백 14를 쓴다는
  * 규칙이라, 같은 카드 안에서 무엇에 대한 조작인지가 여백만으로 구분된다.
  *
- * 처음에는 **한 줄만** 보여주고 나머지는 [상품 N개 더보기]로 접는다. 카드가 길어지면 피드에서
- * 다음 게시물까지 가는 거리가 멀어지고, 목록을 다 펼쳐 봐야 하는 사람은 어차피 상세로 들어간다.
+ * 처음에는 **한 줄만** 보여주고 나머지는 [상품 N개 더보기]로 접는다 — 카드와 상세가 같다(시안 C1 · C4 · C5).
+ * 카드가 길어지면 피드에서 다음 게시물까지 가는 거리가 멀어진다.
  *
  * 품절·마감 상품은 **목록에서 지우지 않는다**. 썸네일을 흑백으로 낮추고 흰 베일을 덮되 형태는
  * 남긴다 — 무슨 상품이었는지 계속 보여야 재입고·다음 공구로 이어진다. 텍스트도 함께 죽인다.
  */
+type PostProductListPlacement = "feed" | "showroom" | "detail";
+
 interface PostProductListProps {
   products: Array<PostProduct>;
   /** 목록 전체가 죽은 표기가 된다 — 공구가 마감된 게시물 */
   isClosed?: boolean;
-  /** 상세에서는 접지 않고 전부 편다 */
-  expandedByDefault?: boolean;
+  /** 놓이는 자리 — 여백만 다르다(시안 C1 피드 · C4 쇼룸 · C5 상세) */
+  placement?: PostProductListPlacement;
   /** 공구 ID를 함께 넘긴다 — 상품 상세가 그 공구의 가격·담기로 열린다 */
   onPressProduct: (productId: number, groupBuyId?: number | null) => void;
 }
 
 const THUMB_SIZE = 90;
 const COLLAPSED_COUNT = 1;
+/** [상품 N개 더보기] 위아래 터치 여백 — 보이는 높이 40을 46으로 넓힌다 */
+const MORE_HIT_PADDING = 3;
+/** 마지막 상품 줄 · 좋아요와 버튼 사이 — 터치 여백을 뺀 바깥 간격 */
+const MORE_MARGIN: Record<PostProductListPlacement, { marginTop: number; marginBottom: number }> = {
+  feed: { marginTop: 2, marginBottom: -3 },
+  showroom: { marginTop: 2, marginBottom: 0 },
+  detail: { marginTop: 4, marginBottom: 0 },
+};
 
 export default function PostProductList(props: PostProductListProps) {
-  const { products, isClosed = false, expandedByDefault = false, onPressProduct } = props;
-  const [isExpanded, setIsExpanded] = useState(expandedByDefault);
+  const { products, isClosed = false, placement = "feed", onPressProduct } = props;
+  const [isExpanded, setIsExpanded] = useState(false);
 
   if (products.length === 0) {
     return null;
@@ -41,6 +51,7 @@ export default function PostProductList(props: PostProductListProps) {
 
   const visible = isExpanded ? products : products.slice(0, COLLAPSED_COUNT);
   const hiddenCount = products.length - COLLAPSED_COUNT;
+  const isDetail = placement === "detail";
 
   return (
     <View className="px-22">
@@ -58,8 +69,9 @@ export default function PostProductList(props: PostProductListProps) {
             className="flex-row items-center"
             style={{
               gap: 12,
-              paddingTop: index === 0 ? 0 : 9,
-              paddingBottom: 9,
+              paddingTop: index === 0 && !isDetail ? 0 : 9,
+              // 카드에 상품이 하나뿐이면 아래에 이을 것이 없어 좋아요와의 간격만 남긴다
+              paddingBottom: hiddenCount > 0 || isDetail ? 9 : 0,
               ...(index === 0 ? null : { borderTopWidth: 0.5, borderTopColor: "#F0F0F0" }),
             }}
           >
@@ -82,7 +94,7 @@ export default function PostProductList(props: PostProductListProps) {
               {isDead && (
                 <View
                   className="absolute bottom-0 left-0 right-0 top-0 items-center justify-center"
-                  style={{ backgroundColor: "rgba(255,255,255,0.55)" }}
+                  style={{ backgroundColor: "rgba(255,255,255,0.5)" }}
                 >
                   <Typography
                     style={{ fontSize: 12.5, fontWeight: "600", lineHeight: 12.5 }}
@@ -105,7 +117,7 @@ export default function PostProductList(props: PostProductListProps) {
 
               <Typography
                 style={{ fontSize: 12, lineHeight: 12, marginTop: 8, textDecorationLine: "line-through" }}
-                className={isDead ? "text-chevron" : "text-gray71"}
+                className="text-gray71"
               >
                 {formatPrice(product.listPrice)}
               </Typography>
@@ -130,14 +142,14 @@ export default function PostProductList(props: PostProductListProps) {
       })}
 
       {hiddenCount > 0 && (
-        /* 외곽선 버튼은 시각 높이 38로 두고 상하 3 패딩으로 터치 영역만 44로 넓힌다 */
+        /* 시안의 높이 38은 테두리 1px을 뺀 값이라 보이는 높이는 40이다 */
         <TouchableOpacity
           onPress={() => setIsExpanded(prev => !prev)}
           activeOpacity={0.55}
-          style={{ paddingVertical: 3, marginTop: 2 }}
+          style={{ paddingVertical: MORE_HIT_PADDING, ...MORE_MARGIN[placement] }}
         >
           <View
-            className="h-38 flex-row items-center justify-center rounded-base border-[1px] border-borderButton"
+            className="h-40 flex-row items-center justify-center rounded-base border-[1px] border-borderButton"
             style={{ gap: 6 }}
           >
             <Typography

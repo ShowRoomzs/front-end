@@ -27,6 +27,7 @@ import {
 } from "@/features/account/stores/useAccountStatusDevStore";
 import { useLogin } from "@/features/auth/hooks/useLogin";
 import ProfileImageSelectButton from "@/features/setting/components/ProfileImageSelectButton/ProfileImageSelectButton";
+import { NOTIFICATION_ITEMS } from "@/features/setting/constants/notificationItems";
 import { useGetNotificationSettings } from "@/features/setting/hooks/useGetNotificationSettings";
 import { useUpdateNotificationSettings } from "@/features/setting/hooks/useUpdateNotificationSettings";
 import { useUpdateUserMutation } from "@/features/user/hooks/useUpdateUserMutation";
@@ -34,24 +35,11 @@ import { useUpdateUserMutation } from "@/features/user/hooks/useUpdateUserMutati
 /**
  * C15 설정 — 프로필(사진 변경) · 계정 · 알림 설정 · 로그아웃/회원 탈퇴를 5px 밴드로 끊는다.
  *
- * 알림 설정은 별도 화면으로 빼지 않고 여기서 바로 토글한다. 항목이 둘뿐이라 화면을 하나 더
+ * 알림 설정은 별도 화면으로 빼지 않고 여기서 바로 토글한다. 화면을 하나 더
  * 만들면 이동이 늘 뿐이고, 켜고 끄는 일은 그 자리에서 끝나는 게 자연스럽다.
  *
  * [회원 탈퇴]는 14/400 회색으로 한 단계 낮췄다 — 설정을 훑는 사람의 시선에 걸릴 이유가 없다.
  */
-const NOTIFICATION_ITEMS = [
-  {
-    key: "followPostPushAgree" as const,
-    label: "팔로우 쇼룸 새 게시물 알림",
-    description: "팔로우한 쇼룸이 새 공구나 게시물을 올리면 알려드려요",
-  },
-  {
-    key: "marketingAgree" as const,
-    label: "광고성 정보 수신 동의",
-    description: "혜택·이벤트 소식을 받아요",
-  },
-];
-
 export default function SettingView() {
   const mypageNavigation = useMypageNavigation();
   const settingsNavigation = useSettingsNavigation();
@@ -191,33 +179,33 @@ export default function SettingView() {
         </View>
 
         <SectionLabel label="알림 설정" className="pb-6 pt-18" />
-        {NOTIFICATION_ITEMS.map(item => (
-          <View key={item.key} className="flex-row items-center p-14" style={{ gap: 12 }}>
-            <View className="min-w-0 flex-1">
-              <Typography style={{ fontSize: 15, fontWeight: "500", lineHeight: 21 }} className="text-ink">
-                {item.label}
-              </Typography>
-              <Typography style={{ fontSize: 12.5, lineHeight: 20, marginTop: 4 }} className="text-gray45">
-                {item.description}
-              </Typography>
-              {/* 켜진 광고성 수신에는 동의한 날을 남긴다(시안 C15 · 정보통신망법 처리 결과 고지) */}
-              {item.key === "marketingAgree" &&
-                !!notificationSettings?.marketingAgree &&
-                !!notificationSettings.marketingAgreeChangedAt && (
+        {NOTIFICATION_ITEMS.map(item => {
+          const isOn = notificationSettings?.[item.field] ?? false;
+          const agreedAt = notificationSettings?.toggles?.find(toggle => toggle.key === item.key)?.agreedAt;
+
+          return (
+            <View key={item.key} className="flex-row items-center p-14" style={{ gap: 12 }}>
+              <View className="min-w-0 flex-1">
+                <Typography style={{ fontSize: 15, fontWeight: "500", lineHeight: 21 }} className="text-ink">
+                  {item.label}
+                </Typography>
+                <Typography style={{ fontSize: 12.5, lineHeight: 20, marginTop: 4 }} className="text-gray45">
+                  {item.description}
+                </Typography>
+                {/* 켜진 토글에는 동의한 날을 남긴다(시안 C15 · 정보통신망법 처리 결과 고지) */}
+                {isOn && !!agreedAt && (
                   <Typography
                     style={{ fontSize: 11.5, lineHeight: 17.25, marginTop: 3 }}
                     className="text-gray45"
                   >
-                    {`${dayjs(notificationSettings.marketingAgreeChangedAt).format("YYYY.MM.DD")} 수신 동의`}
+                    {`${dayjs(agreedAt).format("YYYY.MM.DD")} 수신 동의`}
                   </Typography>
                 )}
+              </View>
+              <Toggle value={isOn} onChange={next => updateNotification(item.field, next)} />
             </View>
-            <Toggle
-              value={notificationSettings?.[item.key] ?? false}
-              onChange={next => updateNotification(item.key, next)}
-            />
-          </View>
-        ))}
+          );
+        })}
         <View className="px-14 pt-13" style={{ gap: 5 }}>
           <Typography style={{ fontSize: 12, lineHeight: 20.4 }} className="text-gray45">
             위 알림은 광고성 정보예요. 켜면 수신에 동의한 것으로 처리되고, 처리 결과를 알림으로 알려드려요. 밤
@@ -232,12 +220,12 @@ export default function SettingView() {
           <GroupBand height={5} />
         </View>
 
-        <SettingRow label="로그아웃" onPress={handlePressLogout} className="py-16" />
+        <SettingRow label="로그아웃" onPress={handlePressLogout} paddingVertical={16} />
         <SettingRow
           label="회원 탈퇴"
           onPress={() => settingsNavigation.navigate(SETTINGS_ROUTES.WITHDRAWAL)}
           isPassive
-          className="py-16"
+          paddingVertical={16}
         />
 
         <DevMockSwitch
@@ -260,18 +248,20 @@ interface SettingRowProps {
   isPassive?: boolean;
   /** 눌리지 않는 회색 행 — 정지 중 닉네임 변경 */
   disabled?: boolean;
-  className?: string;
+  /** className으로 받지 않는다 — NativeWind가 커스텀 컴포넌트의 className을 style로 바꿔 넘겨 값이 사라진다 */
+  paddingVertical?: number;
 }
 
 function SettingRow(props: SettingRowProps) {
-  const { label, onPress, isPassive = false, disabled = false, className = "py-15" } = props;
+  const { label, onPress, isPassive = false, disabled = false, paddingVertical = 15 } = props;
 
   return (
     <TouchableOpacity
       onPress={onPress}
       disabled={disabled}
       activeOpacity={0.55}
-      className={`flex-row items-center justify-between px-14 ${className}`}
+      className="flex-row items-center justify-between px-14"
+      style={{ paddingVertical }}
     >
       <Typography
         style={{ fontSize: 14, fontWeight: isPassive ? "400" : "500", lineHeight: 14 }}

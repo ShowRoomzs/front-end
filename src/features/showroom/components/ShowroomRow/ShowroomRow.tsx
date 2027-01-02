@@ -9,7 +9,7 @@ import HighlightTypo from "@/common/components/HighlightTypo/HighlightTypo";
  * 목록마다 다른 행 높이를 만들지 않는다.
  *
  * 구분선(0.5px)을 쓰지 않고 상하 8 패딩만으로 리듬을 만든다. 아바타 44(공구 진행 중이면 로즈 링) ·
- * 간격 12 · 이름 14.5/600 · 보조 줄은 아이디 @handle 12.5/#737373 하나만이다
+ * 간격 12 · 이름 14.5/600 · 보조 줄은 아이디 @handle 11/#737373(시안 C14) 하나만이다
  * (한 줄 소개·팔로워 수·공구 수는 목록에 넣지 않는다).
  *
  * 셰브런(›)은 붙이지 않는다 — 행 전체가 탭 대상임이 자명한 목록이다.
@@ -55,22 +55,30 @@ export default function ShowroomRow(props: ShowroomRowProps) {
       className="flex-row items-center px-14 py-8"
       style={{ gap: 12 }}
     >
-      <Avatar imageUrl={showroomImageUrl} size={44} hasOngoingGroupBuy={hasOngoingGroupBuy} />
+      {/* 링이 없는 쇼룸도 링 자리를 비워 둔다 — 목록에서 사진 크기가 모두 같다(시안 C2 · C14) */}
+      <View className="h-44 w-44 items-center justify-center">
+        <Avatar
+          imageUrl={showroomImageUrl}
+          size={hasOngoingGroupBuy ? 44 : 37}
+          hasOngoingGroupBuy={hasOngoingGroupBuy}
+        />
+      </View>
 
       <View className="min-w-0 flex-1">
         <HighlightTypo
           variant="rowName"
-          style={{ letterSpacing: -0.2 }}
+          style={{ letterSpacing: -0.2, lineHeight: 19.6 }}
           className="text-ink"
           numberOfLines={1}
           keyword={keyword ?? ""}
-          highlightClassName="text-roseText"
+          // 안쪽 글자는 굵기를 물려받지 않아 같은 굵기를 함께 준다
+          highlightClassName="font-semibold text-roseText"
         >
           {showroomName}
         </HighlightTypo>
         {!!handle && (
           <HighlightTypo
-            variant="caption"
+            style={{ fontSize: 11, lineHeight: 14.9, marginTop: 3 }}
             className="text-gray45"
             numberOfLines={1}
             keyword={keyword ?? ""}

@@ -13,12 +13,13 @@ import { TermsType as TermsDocumentType } from "@/features/terms/types/terms";
  * TermsDocumentBody를 쓴다 — 동의를 받기 전에 보여 주는 글과 가입 후에 다시 찾아보는 글이
  * 다르면 안 된다.
  */
-export type TermsType = "privacy" | "service" | "marketing";
+export type TermsType = "privacy" | "service" | "marketing" | "marketingPrivacy";
 
 const TERMS_DOCUMENT_TYPE_MAP: Record<TermsType, TermsDocumentType> = {
   service: "TERMS_OF_SERVICE",
   privacy: "PRIVACY_POLICY",
-  marketing: "MARKETING_CONSENT",
+  marketing: "ADVERTISING_CONSENT",
+  marketingPrivacy: "MARKETING_CONSENT",
 };
 
 export default function TermsView(

@@ -2,15 +2,14 @@ import { RouteProp, useRoute } from "@react-navigation/native";
 import { useCallback, useEffect, useState } from "react";
 import { ListRenderItemInfo, TouchableOpacity, View } from "react-native";
 
-import { SearchIcon } from "@/common/components/DsIcon/icons";
 import EmptyState from "@/common/components/EmptyState/EmptyState";
 import GroupBand from "@/common/components/GroupBand/GroupBand";
 import PagingList from "@/common/components/PagingList/PagingList";
-import SectionLabel from "@/common/components/SectionLabel/SectionLabel";
 import Typography from "@/common/components/Typography/Typography";
 import { useCommonNavigation, useMainNavigation } from "@/common/router";
 import { COMMON_ROUTES, ROOT_ROUTES } from "@/common/router/routes";
 import { CommonStackParamList } from "@/common/router/types";
+import EmptySearchIcon from "@/features/search/components/EmptySearchIcon/EmptySearchIcon";
 import RecentSearchList from "@/features/search/components/RecentSearchList/RecentSearchList";
 import SearchField from "@/features/search/components/SearchField/SearchField";
 import { useRecentSearch } from "@/features/search/hooks/useRecentSearch";
@@ -30,6 +29,8 @@ import { ShowroomSearchItem } from "@/features/showroom/types/showroom";
  * 팔로우는 쇼룸을 확인한 뒤 그곳에서 하는 것이 자연스럽다.
  */
 const SEARCH_DEBOUNCE_MS = 300;
+
+const LABEL_STYLE = { fontSize: 12, fontWeight: "600", lineHeight: 12 } as const;
 
 export default function SearchView() {
   const route = useRoute<RouteProp<CommonStackParamList, typeof COMMON_ROUTES.SEARCH>>();
@@ -134,7 +135,7 @@ export default function SearchView() {
         <View className="flex-1">
           {recentSearches.length > 0 && (
             <View className="flex-row items-center justify-between px-14 pb-6 pt-16">
-              <Typography variant="sectionLabel" className="text-gray55">
+              <Typography style={LABEL_STYLE} className="text-gray55">
                 최근 검색
               </Typography>
               <TouchableOpacity
@@ -167,7 +168,7 @@ export default function SearchView() {
         <View className="flex-1">
           {/* 검색어를 문구에 그대로 넣어 오타를 스스로 확인하게 한다 */}
           <EmptyState
-            icon={<SearchIcon size={50} color="#D8D8DA" />}
+            icon={<EmptySearchIcon />}
             title={`'${submittedKeyword}' 검색 결과가 없어요`}
             description="쇼룸 이름의 일부만 입력해도 찾을 수 있어요"
             paddingTop={52}
@@ -178,7 +179,9 @@ export default function SearchView() {
             <>
               {/* 결과 없음 블록과 추천은 성격이 달라 8px 밴드로 끊는다(시안 C14 1c) */}
               <GroupBand height={8} />
-              <SectionLabel label="이런 쇼룸은 어떠세요" className="pb-10 pt-18" />
+              <Typography style={LABEL_STYLE} className="px-14 pb-10 pt-18 text-gray55">
+                이런 쇼룸은 어떠세요
+              </Typography>
               {activeShowrooms.map(showroom => (
                 <ShowroomRow
                   key={showroom.showroomId}
@@ -208,14 +211,11 @@ export default function SearchView() {
         renderItem={renderItem}
         showsVerticalScrollIndicator={false}
         ListHeaderComponent={
-          <SectionLabel
-            label={
-              isLoading && content.length === 0
-                ? "검색 결과"
-                : `검색 결과 ${pageInfo?.totalResults ?? content.length}`
-            }
-            className="pb-10 pt-16"
-          />
+          <Typography style={LABEL_STYLE} className="px-14 pb-10 pt-16 text-gray55">
+            {isLoading && content.length === 0
+              ? "검색 결과"
+              : `검색 결과 ${pageInfo?.totalResults ?? content.length}`}
+          </Typography>
         }
       />
     );

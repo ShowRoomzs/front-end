@@ -126,7 +126,7 @@ export default function WithdrawalView() {
 
           {reason === "ETC" && (
             <View className="px-14 pt-12">
-              <View className="rounded-base border-[1px] border-borderButton p-13" style={{ minHeight: 88 }}>
+              <View className="rounded-base border-[1px] border-borderButton p-13" style={{ minHeight: 116 }}>
                 <TextInput
                   value={customReason}
                   onChangeText={setCustomReason}
@@ -134,7 +134,7 @@ export default function WithdrawalView() {
                   placeholderTextColor="#B5B5B5"
                   maxLength={CUSTOM_REASON_MAX_LENGTH}
                   multiline
-                  className="m-0 p-0 text-13.5 text-ink"
+                  className="m-0 p-0 text-ink"
                   style={{
                     fontSize: 13.5,
                     lineHeight: 21.6,

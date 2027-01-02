@@ -200,7 +200,13 @@ export default function ClaimInvoiceView() {
           <View className="h-26" />
         </ScrollView>
 
-        <BottomCta label="등록하기" enabled={canSubmit} loading={isSubmitting} onPress={handleSubmit} />
+        <BottomCta
+          label="등록하기"
+          labelSize={15}
+          enabled={canSubmit}
+          loading={isSubmitting}
+          onPress={handleSubmit}
+        />
       </View>
     </KeyboardAvoidingView>
   );

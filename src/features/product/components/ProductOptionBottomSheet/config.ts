@@ -1,5 +1,5 @@
-export const PRODUCT_OPTION_BOTTOM_SHEET_PADDING = 15;
-export const BOTTOM_SHEET_GAP = 20;
+/** 시트 맨 아래 여백 (시안 C7 · C8 `padding:8px 0 20px`) */
+export const PRODUCT_OPTION_BOTTOM_SHEET_PADDING = 20;
 
 /**
  * 시트 안 드롭다운·선택 줄 사이 간격 (시안 C7 — 그룹 `padding:0 20px 8px`).

@@ -24,18 +24,19 @@ import { ProductOptionItem } from "@/features/product/utils/option";
  * 배경·테두리·글자색만 낮춘다.
  */
 
-/** 헤더 높이는 **고정**이다 — minHeight로 두면 측정 시점에 따라 줄 높이가 흔들린다 */
-const HEADER_HEIGHT = 44;
+/** 헤더 높이는 **고정**이다 — minHeight로 두면 측정 시점에 따라 줄 높이가 흔들린다. 바깥 테두리(1×2)까지 44다 */
+const HEADER_HEIGHT = 42;
 
 /**
- * 항목 한 줄의 높이와 한 번에 보여 줄 줄 수.
+ * 항목 한 줄의 높이와 목록의 최대 높이 — 시안에서 그려지는 값(최소 높이 + 위아래 여백)이다.
  *
- * 12개짜리 그룹을 다 펼치면 목록이 시트를 삼켜 총액·CTA가 밀려난다 — 6줄에서 잘리면
- * "아래로 더 있다"는 사실 자체가 스크롤 신호가 된다(시안 C7).
+ * 12개짜리 그룹을 다 펼치면 목록이 시트를 삼켜 총액·CTA가 밀려난다 — 중간에서 잘리면
+ * "아래로 더 있다"는 사실 자체가 스크롤 신호가 된다. C7 상품 상세는 `md`, C8 장바구니의 옵션 변경은 `lg`.
  */
-const ROW_HEIGHT = 40;
-const VISIBLE_ROW_COUNT = 6;
-const LIST_MAX_HEIGHT = ROW_HEIGHT * VISIBLE_ROW_COUNT;
+const LIST_SIZE = {
+  md: { rowHeight: 48, maxHeight: 240 },
+  lg: { rowHeight: 60, maxHeight: 264 },
+} as const;
 
 const BORDER_COLOR = "#E3E3E5";
 const BORDER_COLOR_LOCKED = "#F0F0F0";
@@ -74,13 +75,15 @@ interface ProductOptionSelectProps {
   isLocked: boolean;
   onToggle: () => void;
   onSelect: (optionId: number) => void;
+  size?: keyof typeof LIST_SIZE;
 }
 
 export default function ProductOptionSelect(props: ProductOptionSelectProps) {
-  const { placeholder, items, selectedOptionId, isOpen, isLocked, onToggle, onSelect } = props;
+  const { placeholder, items, selectedOptionId, isOpen, isLocked, onToggle, onSelect, size = "md" } = props;
+  const { rowHeight, maxHeight } = LIST_SIZE[size];
 
   const selected = items.find(item => item.optionId === selectedOptionId);
-  const isScrollable = items.length > VISIBLE_ROW_COUNT;
+  const isScrollable = items.length * rowHeight > maxHeight;
 
   const handlePressHeader = useCallback(() => {
     if (isLocked) {
@@ -102,7 +105,7 @@ export default function ProductOptionSelect(props: ProductOptionSelectProps) {
             flexDirection: "row",
             alignItems: "center",
             gap: 10,
-            minHeight: ROW_HEIGHT,
+            minHeight: rowHeight,
             paddingVertical: 4,
             paddingHorizontal: 13,
             // 첫 줄은 헤더와 갈리는 선이라 한 단계 진하다
@@ -187,7 +190,7 @@ export default function ProductOptionSelect(props: ProductOptionSelectProps) {
         <Animated.View entering={EXPAND_ENTERING} exiting={EXPAND_EXITING}>
           {isScrollable ? (
             <ScrollView
-              style={{ height: LIST_MAX_HEIGHT }}
+              style={{ height: maxHeight }}
               nestedScrollEnabled
               showsVerticalScrollIndicator={false}
             >

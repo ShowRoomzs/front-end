@@ -72,7 +72,7 @@ export default function ExchangeOptionSheet(props: ExchangeOptionSheetProps) {
               activeOpacity={0.55}
               className="flex-row items-center px-13"
               style={{
-                minHeight: 44,
+                minHeight: 60,
                 paddingVertical: 8,
                 gap: 10,
                 backgroundColor: isSelected ? "#FEF4F6" : "#FFFFFF",

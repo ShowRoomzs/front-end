@@ -20,6 +20,8 @@ interface ProductOptionDropdownProps {
   productId: number;
   /** 가격은 공구 계약의 옵션 가격이다 — 공구를 알면 넘긴다 */
   groupBuyId?: number | null;
+  /** 항목 줄 높이 — C7 `md` · C8 옵션 변경 `lg` */
+  size?: "md" | "lg";
 }
 
 export default function ProductOptionDropdown(props: ProductOptionDropdownProps) {
@@ -34,6 +36,7 @@ export default function ProductOptionDropdown(props: ProductOptionDropdownProps)
     onChangeOption,
     productId,
     groupBuyId,
+    size,
   } = props;
 
   const isLast = index === optionGroups.length - 1;
@@ -66,6 +69,7 @@ export default function ProductOptionDropdown(props: ProductOptionDropdownProps)
 
   return (
     <ProductOptionSelect
+      size={size}
       placeholder={`${withObjectParticle(optionGroup.name)} 선택해 주세요`}
       items={items}
       selectedOptionId={selectedOptions[optionGroup.optionGroupId]}

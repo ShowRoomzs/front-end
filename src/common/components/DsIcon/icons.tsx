@@ -113,10 +113,19 @@ export function FollowingIcon(props: DsIconProps & { active?: boolean }) {
   if (active) {
     return (
       <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" {...rest}>
-        <Circle cx={9} cy={8} r={3.2} fill={color} />
-        <Path d="M3.5 19.9c0-3.3 2.5-5.6 5.5-5.6s5.5 2.3 5.5 5.6z" fill={color} />
-        <Circle cx={17.2} cy={8.2} r={2.9} fill={color} />
-        <Path d="M17.2 14.4c2 .6 3.3 2.5 3.3 5.1h-4.2c0-1.9-.4-3.6-1.1-4.9.6-.15 1.3-.2 2-.2z" fill={color} />
+        <Circle cx={9} cy={8} r={3.4} fill={color} />
+        <Path
+          d="M9 13.4c-3.2 0-5.9 2.3-5.9 5.6 0 .6.4 1 1 1h9.8c.6 0 1-.4 1-1 0-3.3-2.7-5.6-5.9-5.6z"
+          fill={color}
+        />
+        <Path
+          d="M16.4 11.4a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0-1 .16 4.8 4.8 0 0 1 0 6.08c.32.1.65.16 1 .16z"
+          fill={color}
+        />
+        <Path
+          d="M17.4 13.6c-.5 0-1 .05-1.45.15 1.5 1.35 2.45 3.25 2.45 5.45 0 .28-.04.55-.12.8h2.62c.6 0 1.1-.45 1.1-1.05 0-3.1-2-5.35-4.6-5.35z"
+          fill={color}
+        />
       </Svg>
     );
   }

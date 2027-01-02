@@ -30,7 +30,6 @@ import {
   formatMonthDayTime,
   formatMonthDayWeekday,
   formatOrderDate,
-  formatScanTime,
 } from "@/features/order/utils/orderFormat";
 
 /**
@@ -138,7 +137,7 @@ export default function CollectionTrackingView() {
   const eventRows = tracking.events.map((event, ix) => ({
     key: `${event.occurredAt}-${ix}`,
     title: event.location ? `${event.location} · ${event.description}` : event.description,
-    time: formatScanTime(event.occurredAt),
+    time: formatMonthDayTime(event.occurredAt),
     isBrand: event.source === "BRAND",
   }));
 

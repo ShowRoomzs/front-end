@@ -404,6 +404,10 @@ export default function ClaimDetailView() {
   const rejectedAt =
     focused && REJECTED_PHASES.includes(focused.phase) ? focused.rejection?.rejectedAt : undefined;
   const rejectedLine = rejectedAt ? `반려 · ${formatDateTimeFull(rejectedAt)}` : null;
+  // 일부 반려는 상품을 다 적은 뒤 반려 사유를 둔다(시안 C10-5 1b) — 반려가 여럿이면 어느 상품의 사유인지
+  // 알 수 없게 되므로 각 상품 아래에 그대로 둔다
+  const rejectedItems = detail.items.filter(item => !!item.rejection);
+  const singleRejected = rejectedItems.length === 1 ? rejectedItems[0] : null;
   const completedLine = detail.completedAt ? formatDateTimeFull(detail.completedAt) : rejectedLine;
 
   return (
@@ -441,12 +445,14 @@ export default function ClaimDetailView() {
               item={item}
               isExchange={isExchange}
               showDivider={ix > 0}
+              isRejectionBelow={!!singleRejected}
               isDisputeJudged={
                 DISPUTABLE_PHASES.includes(item.phase) && !!judgedDisputes?.includes(item.claimId)
               }
               onPressAction={action => handleItemAction(item, action)}
             />
           ))}
+          {!!singleRejected && <RejectionBlock item={singleRejected} />}
 
           {canApplyDevReshipMock(serverDetail) && (
             <DevReshipSwitch
@@ -519,7 +525,12 @@ export default function ClaimDetailView() {
                 label="구매확정"
                 value={purchaseConfirmLine(detail) as string}
                 // 반품이 끝나 구매확정이 해당 없으면 회색(시안 C10-5 1b)
-                valueColor={purchaseConfirmLine(detail) === RETURN_DONE_CONFIRM_LINE ? "#9E9E9E" : undefined}
+                // 검수 판정이 바뀐 반품 완료는 잉크로 둔다(사유 번복 · 귀책 변경)
+                valueColor={
+                  purchaseConfirmLine(detail) === RETURN_DONE_CONFIRM_LINE && !detail.inspection
+                    ? "#9E9E9E"
+                    : undefined
+                }
               />
             )}
             <InfoRow label={`${kw} 사유`} value={detail.info.reasonLabel} />
@@ -555,7 +566,7 @@ export default function ClaimDetailView() {
             {isExchange && !!detail.info.reshipTo && (
               <InfoRow label="교환받을 배송지" value={maskedLines(detail.info.reshipTo)}>
                 {detail.info.reshipAddressChangeable && (
-                  <View className="flex-row" style={{ marginTop: 4 }}>
+                  <View className="flex-row" style={{ marginTop: 8, marginBottom: 4 }}>
                     <UnderlineLink label="배송지 변경" onPress={handleChangeReshipAddress} />
                   </View>
                 )}
@@ -614,6 +625,7 @@ export default function ClaimDetailView() {
 
       {isPayable && (
         <BottomCta
+          labelSize={15}
           label={
             canPay
               ? `${won(payAmount)} ${isOverturnPayable ? "결제" : "결제하고 다시 받기"}`
@@ -697,13 +709,13 @@ function GuideBox(props: { detail: ClaimDetailResponse }) {
           "이 상품만 한 박스에 포장해 주세요. 다른 반품·교환 상품은 함께 넣지 마세요.",
         ]
       : [
-          line(
-            isCollect ? "받았던 택배사에 " : "가까운 택배사에 ",
-            isCollect ? "착불로 접수" : "선불로 접수",
-            `한 뒤 회수 송장을 등록해 주세요.${
-              isCollect ? collectNote : " 반송 택배비는 택배사에 직접 결제해요."
-            }`
-          ),
+          isCollect
+            ? line("받았던 택배사에 ", "착불로 접수", `한 뒤 회수 송장을 등록해 주세요.${collectNote}`)
+            : line(
+                "가까운 택배사에 접수한 뒤 ",
+                "회수 송장을 등록",
+                "해 주세요. 등록해야 회수 상황이 추적돼요."
+              ),
           "이 상품만 한 박스에 포장해 주세요. 다른 반품·교환 상품은 함께 넣지 마세요.",
           "브랜드가 받아 검수를 마치면 환불되고, 알림으로 알려드려요.",
         ];
@@ -716,9 +728,11 @@ function ClaimItemBlock(props: {
   isExchange: boolean;
   showDivider: boolean;
   isDisputeJudged: boolean;
+  /** 반려 사유를 상품 목록 아래에 따로 그린다 */
+  isRejectionBelow: boolean;
   onPressAction: (action: ClaimAction) => void;
 }) {
-  const { item, isExchange, showDivider, isDisputeJudged, onPressAction } = props;
+  const { item, isExchange, showDivider, isDisputeJudged, isRejectionBelow, onPressAction } = props;
 
   return (
     <View>
@@ -768,7 +782,7 @@ function ClaimItemBlock(props: {
           이의는 한 건에 한 번만 낼 수 있어요. 더 궁금한 점은 1:1 문의로 보내 주세요.
         </Typography>
       )}
-      {!!item.rejection && <RejectionBlock item={item} />}
+      {!!item.rejection && !isRejectionBelow && <RejectionBlock item={item} />}
     </View>
   );
 }
@@ -1094,7 +1108,10 @@ function refundNotes(params: {
       `주문한 상품이 모두 취소 · 반품되면 처음 결제한 배송비 ${won(paidFeeRefund)}도 함께 돌려드려요.`
     );
   }
-  notes.push("환불은 검수 완료 후 영업일 3–5일 안에 결제 수단으로 돌아가요.");
+  // 시안 C10-5는 차감 안내 한 줄만 둔다 — 적을 것이 없을 때만 환불 시점을 알린다
+  if (notes.length === 0) {
+    notes.push("환불은 검수 완료 후 영업일 3–5일 안에 결제 수단으로 돌아가요.");
+  }
   return notes;
 }
 
@@ -1146,6 +1163,16 @@ function RefundSection(props: {
       : refund.refundMethodLabel;
   const hasRejected =
     refund.rejectedAmount !== null && refund.rejectedAmount !== undefined && refund.rejectedAmount > 0;
+  const initialFeeRow = refund.returnDeduction > 0 && (
+    <AmountRow
+      even
+      label="최초 배송비 차감"
+      value={`-${won(refund.returnDeduction)}`}
+      labelColor="#3C3C3C"
+      valueColor="#CF3D61"
+      fontSize={13.5}
+    />
+  );
 
   return (
     <>
@@ -1162,6 +1189,8 @@ function RefundSection(props: {
             strike
           />
         )}
+        {/* 일부 반려는 반려 금액 바로 아래에 온다(시안 C10-5 1b) */}
+        {hasRejected && initialFeeRow}
         {(!hasDisputeRefund || refund.approvedAmount > 0) && (
           <AmountRow
             even
@@ -1190,16 +1219,7 @@ function RefundSection(props: {
             fontSize={13.5}
           />
         )}
-        {refund.returnDeduction > 0 && (
-          <AmountRow
-            even
-            label="최초 배송비 차감"
-            value={`-${won(refund.returnDeduction)}`}
-            labelColor="#3C3C3C"
-            valueColor="#CF3D61"
-            fontSize={13.5}
-          />
-        )}
+        {!hasRejected && initialFeeRow}
         {refund.reshipDeduction > 0 && (
           <AmountRow
             even

@@ -3,6 +3,7 @@ import { TouchableOpacity, View } from "react-native";
 import { CloseIcon, SearchIcon } from "@/common/components/DsIcon/icons";
 import EmptyState from "@/common/components/EmptyState/EmptyState";
 import Typography from "@/common/components/Typography/Typography";
+import EmptySearchIcon from "@/features/search/components/EmptySearchIcon/EmptySearchIcon";
 import { RecentSearchItem } from "@/features/search/types/recentSearch";
 import ShowroomRow from "@/features/showroom/components/ShowroomRow/ShowroomRow";
 
@@ -34,7 +35,7 @@ export default function RecentSearchList(props: RecentSearchListProps) {
     return (
       <EmptyState
         fill
-        icon={<SearchIcon size={50} color="#D8D8DA" />}
+        icon={<EmptySearchIcon />}
         title="최근 검색 기록이 없어요"
         description={"쇼룸 이름이나 아이디로 검색하면\n여기에 기록이 남아요"}
       />
@@ -79,7 +80,7 @@ export default function RecentSearchList(props: RecentSearchListProps) {
           <TouchableOpacity
             onPress={() => onDeleteKeyword(item.id)}
             activeOpacity={0.55}
-            style={{ padding: DELETE_HIT_SLOP_PADDING, marginRight: 14 - DELETE_HIT_SLOP_PADDING }}
+            style={{ padding: DELETE_HIT_SLOP_PADDING, marginRight: 4 }}
           >
             <CloseIcon size={14} color="#8E8E8E" />
           </TouchableOpacity>

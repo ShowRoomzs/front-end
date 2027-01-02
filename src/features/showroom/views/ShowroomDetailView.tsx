@@ -92,9 +92,11 @@ export default function ShowroomDetailView() {
   const isLoading = isPostsLoading || isGroupBuysLoading;
 
   const renderPostCard = useCallback(
-    (item: FeedItem) => (
+    (item: FeedItem, isLast: boolean) => (
       <PostCard
         item={item}
+        placement="showroom"
+        isLast={isLast}
         hideRing
         hideFollowButton
         onPressPost={handlePressPost}
@@ -116,8 +118,9 @@ export default function ShowroomDetailView() {
   );
 
   const renderItem = useCallback(
-    ({ item }: ListRenderItemInfo<FeedItem>) => renderPostCard(item),
-    [renderPostCard]
+    ({ item, index }: ListRenderItemInfo<FeedItem>) =>
+      renderPostCard(item, !pageInfo?.hasNext && index === generalPosts.length - 1),
+    [generalPosts.length, pageInfo?.hasNext, renderPostCard]
   );
 
   const hasPosts = content.length > 0 || ongoingGroupBuys.length > 0;
@@ -218,8 +221,12 @@ export default function ShowroomDetailView() {
                       판매 중인 공구
                     </Typography>
                   </View>
-                  {ongoingGroupBuys.map(item => (
-                    <View key={item.post.postId}>{renderPostCard(item)}</View>
+                  {ongoingGroupBuys.map((item, index) => (
+                    <View key={item.post.postId}>
+                      {/* 공구가 여럿이면 둘째 카드부터는 제목 여백이 없으므로 카드 사이를 띄운다 */}
+                      {index > 0 && <View style={{ height: 14 }} />}
+                      {renderPostCard(item, index === ongoingGroupBuys.length - 1)}
+                    </View>
                   ))}
                 </>
               )}

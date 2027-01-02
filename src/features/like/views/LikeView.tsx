@@ -3,7 +3,6 @@ import { FlatList, ListRenderItemInfo, RefreshControl, View } from "react-native
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { BOTTOM_TABS_HEIGHT } from "@/common/components/BottomTabs/config";
-import { HeartIcon } from "@/common/components/DsIcon/icons";
 import EmptyState from "@/common/components/EmptyState/EmptyState";
 import ListHeaderBar from "@/common/components/ListHeaderBar/ListHeaderBar";
 import LoginPrompt from "@/common/components/LoginPrompt/LoginPrompt";
@@ -13,6 +12,7 @@ import SheetList from "@/common/components/SheetList/SheetList";
 import { useBottomSheet } from "@/common/hooks/useBottomSheet";
 import { useBottomSheetContext } from "@/common/providers/BottomSheetProvider";
 import { useUserStore } from "@/common/stores/useUserStore";
+import EmptyHeartIcon from "@/features/like/components/EmptyHeartIcon/EmptyHeartIcon";
 import PostCard from "@/features/post/components/PostCard/PostCard";
 import PostCardSkeleton from "@/features/post/components/PostCardSkeleton/PostCardSkeleton";
 import { useFeedActions } from "@/features/post/hooks/useFeedActions";
@@ -110,9 +110,10 @@ export default function LikeView() {
   });
 
   const renderItem = useCallback(
-    ({ item }: ListRenderItemInfo<FeedItem>) => (
+    ({ item, index }: ListRenderItemInfo<FeedItem>) => (
       <PostCard
         item={item}
+        isLast={!pageInfo?.hasNext && index === content.length - 1}
         onPressPost={handlePressPost}
         onPressShowroom={handlePressShowroom}
         onPressFollow={handlePressFollow}
@@ -122,6 +123,8 @@ export default function LikeView() {
       />
     ),
     [
+      content.length,
+      pageInfo?.hasNext,
       handlePressFollow,
       handlePressLike,
       handlePressMore,
@@ -137,7 +140,7 @@ export default function LikeView() {
         <ScreenHeaderBar showCart={false} title="좋아요" />
         <LoginPrompt
           fill
-          icon={<HeartIcon size={52} color="#D8D8DA" />}
+          icon={<EmptyHeartIcon />}
           title={"마음에 든 게시물을\n모아 보려면 로그인하세요"}
           description={"좋아요를 누른 공구·게시물이\n이 탭에 쌓여요"}
           buttonLabel="3초 만에 시작하기"
@@ -178,7 +181,7 @@ export default function LikeView() {
           isLoading ? undefined : (
             <EmptyState
               fill
-              icon={<HeartIcon size={52} color="#D8D8DA" />}
+              icon={<EmptyHeartIcon />}
               title="아직 좋아요한 게시물이 없어요"
               description={"마음에 드는 게시물의 ♥를 누르면\n여기에 모여요"}
             />

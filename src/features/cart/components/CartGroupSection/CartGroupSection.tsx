@@ -43,13 +43,13 @@ export default function CartGroupSection(props: CartGroupSectionProps) {
 
   return (
     <View className="bg-white">
-      <View className="flex-row items-center px-14 pb-4 pt-14" style={{ gap: 10 }}>
+      <View className="flex-row items-center px-14 pb-12 pt-15" style={{ gap: 9 }}>
         <Checkbox
           isChecked={isAllSelected}
           isPartial={isPartiallySelected}
           onChange={() => onToggleGroup(selectableIds, !isAllSelected)}
         />
-        <Avatar imageUrl={group.marketImageUrl} size={26} />
+        <Avatar imageUrl={group.marketImageUrl} size={24} />
         <Typography
           style={{ fontSize: 13.5, fontWeight: "600", lineHeight: 17.55 }}
           className="min-w-0 flex-1 text-ink"

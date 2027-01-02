@@ -1,7 +1,10 @@
+import { BottomSheetView } from "@gorhom/bottom-sheet";
 import { useCallback, useState } from "react";
 import { Clipboard } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import SheetList, { SheetListItem } from "@/common/components/SheetList/SheetList";
+import PressableRow from "@/common/components/PressableRow/PressableRow";
+import Typography from "@/common/components/Typography/Typography";
 import { toast } from "@/common/providers/ToastProvider";
 import { warningHaptic } from "@/common/utils/haptics";
 import { SUSPENSION_BLOCKED } from "@/features/account/constants/suspension";
@@ -20,6 +23,9 @@ import ReportSheetContent from "@/features/post/components/ReportSheetContent/Re
  * [이 쇼룸의 게시물 그만 보기]는 쇼룸 **차단**이다(App Store 심사 1.2) — 그 쇼룸의 게시물이 피드 · 검색에서
  * 빠진다. 되돌리기는 쇼룸 프로필 [차단 해제] · 설정 > 차단한 쇼룸. 로그인 확인 · 요청은 부르는 쪽이 한다
  * (`onPressBlock` — 시트는 화면 밖에 그려져 내비게이션을 직접 쓰지 않는다).
+ *
+ * 행은 공용 SheetList(14.5 · 화살표)와 달리 시안 C5대로 높이 56 · 15.5 / 400 · 화살표 없음이다 — 다음 화면이 아니라
+ * 그 자리에서 끝나는 동작이 섞여 있다.
  */
 interface PostMoreSheetContentProps {
   postId: number;
@@ -31,6 +37,13 @@ type MoreStep = "menu" | "report";
 
 type MoreAction = "report" | "block" | "copyLink";
 
+const MENU_ITEMS: Array<{ value: MoreAction; label: string }> = [
+  { value: "report", label: "게시물 신고" },
+  { value: "block", label: "이 쇼룸의 게시물 그만 보기" },
+  { value: "copyLink", label: "링크 복사" },
+];
+const MIN_BOTTOM_PADDING = 24;
+
 /** 앱 스킴 딥링크 — 게시물을 공유하면 앱이 설치된 기기에서 그 게시물로 바로 열린다 */
 function buildPostLink(postId: number) {
   return `showroomz://post/${postId}`;
@@ -40,6 +53,7 @@ export default function PostMoreSheetContent(props: PostMoreSheetContentProps) {
   const { postId, onClose, onPressBlock } = props;
   const [step, setStep] = useState<MoreStep>("menu");
   const suspension = useSuspension();
+  const { bottom } = useSafeAreaInsets();
 
   const handleSelect = useCallback(
     (action: MoreAction) => {
@@ -70,11 +84,24 @@ export default function PostMoreSheetContent(props: PostMoreSheetContentProps) {
     return <ReportSheetContent postId={postId} onClose={onClose} />;
   }
 
-  const items: Array<SheetListItem<MoreAction>> = [
-    { value: "report", label: "게시물 신고" },
-    { value: "block", label: "이 쇼룸의 게시물 그만 보기" },
-    { value: "copyLink", label: "링크 복사" },
-  ];
-
-  return <SheetList items={items} mode="navigate" onSelect={handleSelect} />;
+  return (
+    <BottomSheetView style={{ paddingBottom: Math.max(bottom, MIN_BOTTOM_PADDING) }}>
+      {MENU_ITEMS.map((item, index) => (
+        <PressableRow
+          key={item.value}
+          onPress={() => handleSelect(item.value)}
+          className="flex-row items-center px-20"
+          style={
+            index > 0
+              ? { minHeight: 56.5, borderTopWidth: 0.5, borderTopColor: "#F0F0F0" }
+              : { minHeight: 56 }
+          }
+        >
+          <Typography style={{ fontSize: 15.5, lineHeight: 20.9 }} className="text-ink76">
+            {item.label}
+          </Typography>
+        </PressableRow>
+      ))}
+    </BottomSheetView>
+  );
 }

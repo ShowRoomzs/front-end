@@ -1,6 +1,8 @@
 import { useCallback } from "react";
 import { View } from "react-native";
 
+import { DocumentIcon } from "@/common/components/DsIcon/icons";
+import EmptyState from "@/common/components/EmptyState/EmptyState";
 import PagingList from "@/common/components/PagingList/PagingList";
 import ScreenHeader from "@/common/components/ScreenHeader/ScreenHeader";
 import { useMypageNavigation } from "@/common/router";
@@ -33,6 +35,17 @@ export default function NoticeListView() {
         skeleton={<NoticeRowSkeleton />}
         skeletonCount={10}
         showsVerticalScrollIndicator={false}
+        // 빈 안내가 남는 세로 공간을 차지해야 가운데 정렬이 의미를 갖는다
+        contentContainerStyle={{ flexGrow: 1 }}
+        ListEmptyComponent={
+          isFetching ? undefined : (
+            <EmptyState
+              fill
+              icon={<DocumentIcon size={50} color="#D8D8DA" />}
+              title="등록된 공지사항이 없어요"
+            />
+          )
+        }
       />
     </View>
   );

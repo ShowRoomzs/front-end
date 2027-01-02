@@ -233,7 +233,7 @@ export default function AddressFormView() {
 
             <View className="flex-row" style={{ gap: 8, marginTop: 9 }}>
               <View className="min-w-0 flex-1">
-                <AddressFormField value={form.zipCode} placeholder="우편번호" readOnly />
+                <AddressFormField value={form.zipCode} placeholder="우편번호" readOnly emptyTint={false} />
               </View>
               <TouchableOpacity
                 onPress={handlePressSearchAddress}

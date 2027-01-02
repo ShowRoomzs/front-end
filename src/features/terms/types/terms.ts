@@ -5,7 +5,14 @@
  * 않고, 과거 버전도 내려오지 않는다 — 화면이 버전을 고르는 UI를 가질 이유가 없다.
  */
 /** OPERATION_POLICY 운영정책은 열람 전용 — 가입 동의 대상이 아니다(백엔드 58 5-2) */
-export type TermsType = "TERMS_OF_SERVICE" | "PRIVACY_POLICY" | "MARKETING_CONSENT" | "OPERATION_POLICY";
+export type TermsType =
+  | "TERMS_OF_SERVICE"
+  | "PRIVACY_POLICY"
+  /** 마케팅 목적의 개인정보 수집 및 이용 동의 */
+  | "MARKETING_CONSENT"
+  /** 광고성 정보 수신 동의 */
+  | "ADVERTISING_CONSENT"
+  | "OPERATION_POLICY";
 /** back-end `TermsTarget` — `target=USER`로 물으면 서버가 소비자 문서와 전체(ALL) 문서를 함께 준다 */
 export type TermsTarget = "ALL" | "USER" | "BRAND" | "INFLUENCER";
 

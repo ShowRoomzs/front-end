@@ -37,6 +37,7 @@ const TERMS_DETAIL_MAP: Partial<Record<TermsKey, TermsType>> = {
   service: "service",
   privacy: "privacy",
   marketing: "marketing",
+  marketingPrivacy: "marketingPrivacy",
 };
 
 export default function SignUpView() {
@@ -96,6 +97,7 @@ export default function SignUpView() {
           serviceAgree: terms.service,
           privacyAgree: terms.privacy,
           marketingAgree: terms.marketing,
+          marketingPrivacyAgree: terms.marketingPrivacy,
         },
         registerToken,
       });
@@ -136,7 +138,7 @@ export default function SignUpView() {
             </Typography>
           </View>
 
-          <View className="px-14 pb-20 pt-20">
+          <View className="px-14 pb-24 pt-20">
             <NicknameField
               value={nickname}
               onChangeText={setNickname}

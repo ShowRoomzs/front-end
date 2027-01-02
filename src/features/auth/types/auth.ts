@@ -25,6 +25,8 @@ export interface RegisterRequest {
   privacyAgree: boolean;
   /** [선택] 광고성 정보 수신 동의 */
   marketingAgree?: boolean;
+  /** [선택] 마케팅 목적의 개인정보 수집 및 이용 동의 — 광고성 수신 동의와 별개다(1226 AF-53) */
+  marketingPrivacyAgree?: boolean;
 }
 
 export interface RegisterResponse {

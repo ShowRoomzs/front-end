@@ -138,6 +138,32 @@ export default function CancelRequestView() {
   const cancelSum = selectedLines.reduce((sum, line) => sum + line.unit * line.max, 0);
 
   /**
+   * 무료배송 주문을 일부만 취소해 남은 금액이 무료배송 기준 아래로 내려가는가(AK-36) — 서버가 승인 때
+   * 배송비를 환불 금액에서 뺀다. 이미 기준 아래였던 주문은 앞선 취소에서 뺀 것이라 다시 빼지 않는다.
+   */
+  const isShippingDeducted = useMemo(() => {
+    const shippingGroup = order?.groups.find(group =>
+      group.items.some(item => item.orderProductId === lines[0]?.orderProductId)
+    )?.shipping;
+    const threshold = shippingGroup?.freeShippingThreshold;
+
+    if (!order || !threshold || !shippingGroup?.isFreeShipping) {
+      return false;
+    }
+    const kept = order.items
+      .filter(
+        item =>
+          item.deliveryGroupId === lines[0].deliveryGroupId &&
+          item.status !== "CANCELLED" &&
+          item.status !== "RETURNED"
+      )
+      .reduce((sum, item) => sum + item.amount, 0);
+    const keptAfter = kept - cancelSum;
+
+    return cancelSum > 0 && kept >= threshold && keptAfter > 0 && keptAfter < threshold;
+  }, [cancelSum, lines, order]);
+
+  /**
    * 배송비 — 그룹(브랜드) 전체를 취소하면 그 배송비도 함께 돌아가고, 일부만 취소하면 남은 상품이
    * 그대로 배송되므로 돌려주지 않는다. 확정 후에 알게 되면 분쟁이 되므로 줄에 미리 적는다.
    */
@@ -161,6 +187,7 @@ export default function CancelRequestView() {
     let refund = 0;
     let partialFee = 0;
     let hasPaid = false;
+    let isPartial = false;
 
     groups.forEach(group => {
       if (group.cancelled === 0) {
@@ -169,9 +196,10 @@ export default function CancelRequestView() {
       hasPaid = hasPaid || group.fee > 0;
       if (group.cancelled >= group.total) {
         refund += group.fee;
-      } else if (group.fee > 0) {
-        partialFee += group.fee;
+        return;
       }
+      isPartial = true;
+      partialFee += group.fee;
     });
 
     let line = "무료배송 주문 · 환불 없음";
@@ -181,14 +209,19 @@ export default function CancelRequestView() {
     } else if (partialFee > 0) {
       // 낸 배송비가 얼마인지 같이 적어 "왜 안 돌아오는지"를 금액과 함께 읽게 한다
       line = `${won(partialFee)} · 남은 상품 배송에 쓰여 환불 없음`;
-    } else if (!hasPaid && cancelSum > 0) {
+    } else if (isShippingDeducted) {
+      // 서버가 뺄 배송비 금액을 주문 상세에 내리지 않는다 — 금액 없이 빠진다는 사실만 먼저 알린다(AK-36)
+      line = "환불 금액에서 차감 (남은 상품이 무료배송 기준 미만)";
+    } else if (!hasPaid && !isPartial && cancelSum > 0) {
       line = "무료배송 주문";
     }
     return { refund, line };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [checked, lines]);
+  }, [checked, lines, isShippingDeducted]);
 
   const refund = cancelSum + shipping.refund;
+  // 뺄 배송비를 서버가 주지 않아 금액에 넣지 못한다 — 실제 환불이 더 적다는 것을 이름으로 밝힌다(AK-36)
+  const refundLabel = isShippingDeducted ? "환불 예정 금액 (배송비 차감 전)" : "환불 예정 금액";
   const isAllSelected = lines.length > 0 && selectedLines.length === lines.length;
   const needsEtcText = reason === "ETC" && etcText.trim().length === 0;
   const isReady = selectedLines.length > 0 && !!reason && !needsEtcText;
@@ -315,7 +348,7 @@ export default function CancelRequestView() {
             style={{ marginTop: 10, paddingTop: 12, gap: 12 }}
           >
             <Typography style={{ fontSize: 14, fontWeight: "600", lineHeight: 14 }} className="text-ink">
-              환불 예정 금액
+              {refundLabel}
             </Typography>
             <Typography
               style={{ fontSize: 17, fontWeight: "700", lineHeight: 17, letterSpacing: -0.4 }}
@@ -445,6 +478,7 @@ export default function CancelRequestView() {
                   )}
                   <View className="min-w-0 flex-1">
                     <ProductLine
+                      layout="cancel"
                       thumbnailUrl={line.thumbnailUrl}
                       brand={line.brand}
                       name={line.productName}
@@ -487,7 +521,7 @@ export default function CancelRequestView() {
             {reason === "ETC" && (
               <View
                 className="rounded-base border-[1px] border-borderButton p-12"
-                style={{ marginTop: 4, minHeight: 80 }}
+                style={{ marginTop: 4, minHeight: 106 }}
               >
                 <TextInput
                   value={etcText}
@@ -516,7 +550,7 @@ export default function CancelRequestView() {
             style={{ marginTop: 14, paddingBottom: 14, gap: 12 }}
           >
             <Typography style={{ fontSize: 14, fontWeight: "600", lineHeight: 14 }} className="text-ink">
-              환불 예정 금액
+              {refundLabel}
             </Typography>
             <Typography
               style={{ fontSize: 17, fontWeight: "700", lineHeight: 17, letterSpacing: -0.4 }}
@@ -533,6 +567,7 @@ export default function CancelRequestView() {
             notes={[
               "브랜드가 배송 준비를 시작해 이미 발송된 경우, 취소 요청이 거절되고 주문하신 상품을 받으실 수 있어요.",
               "결제 수단으로 결제 취소되며, 카드사 처리에 2~3영업일이 더 걸릴 수 있어요.",
+              "일부 상품만 취소해 남은 금액이 무료배송 기준 미만이 되면 배송비가 환불 금액에서 차감돼요.",
             ]}
           />
           <View className="h-26" />
@@ -557,7 +592,7 @@ export default function CancelRequestView() {
                   style={{ fontSize: 13, lineHeight: 22.1, marginTop: 6 }}
                   className="text-center text-gray45"
                 >
-                  환불 예정 금액 {won(refund)}
+                  {refundLabel} {won(refund)}
                 </Typography>
                 <TouchableOpacity
                   onPress={() => setRecart(prev => !prev)}

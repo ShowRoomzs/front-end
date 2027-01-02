@@ -1,6 +1,6 @@
 import { BottomSheetScrollView } from "@gorhom/bottom-sheet";
 import { useCallback, useMemo, useState } from "react";
-import { TouchableOpacity, View } from "react-native";
+import { Platform, TouchableOpacity, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import Typography from "@/common/components/Typography/Typography";
@@ -80,6 +80,8 @@ function CartOptionSheetBody(props: CartOptionBottomSheetProps & { productDetail
   const isAllPicked = optionGroups.every(group => selectedOptions[group.optionGroupId] !== undefined);
   const pickedVariant = isAllPicked ? getEnabledVariants(variants, selectedOptions)[0] : undefined;
   const canSave = !!pickedVariant;
+  // 시안 C8: 본문 아래 12 — 요약 칸이 없으면 마지막 드롭다운이 달고 있는 8이 더해진다
+  const bodyGap = pickedVariant ? 12 : 12 + OPTION_SHEET_ITEM_GAP;
 
   // 시안: 고른 옵션 이름을 「 · 」로 잇고, 오른쪽에 그 조합의 단가
   const pickedLabel = optionGroups
@@ -114,7 +116,9 @@ function CartOptionSheetBody(props: CartOptionBottomSheetProps & { productDetail
 
   return (
     <View style={{ maxHeight: PRODUCT_OPTION_BOTTOM_SHEET_MAX_HEIGHT }}>
-      <BottomSheetScrollView contentContainerStyle={{ paddingBottom: 12 + footerHeight }}>
+      <BottomSheetScrollView
+        contentContainerStyle={{ paddingBottom: Platform.OS === "web" ? 0 : bodyGap + footerHeight }}
+      >
         <Typography
           style={{ fontSize: 15, fontWeight: "600", lineHeight: 21, paddingHorizontal: 20, paddingBottom: 6 }}
           className="text-center text-ink"
@@ -143,13 +147,14 @@ function CartOptionSheetBody(props: CartOptionBottomSheetProps & { productDetail
               onChangeOption={handleChangeOptionInternal}
               productId={productId}
               groupBuyId={groupBuyId}
+              size="lg"
             />
           ))}
 
           {!!pickedVariant && (
             <View
               className="flex-row items-center justify-between rounded-base bg-band"
-              style={{ padding: 13, gap: 12 }}
+              style={{ padding: 13, gap: 12, marginTop: OPTION_SHEET_ITEM_GAP }}
             >
               <Typography
                 style={{ fontSize: 13, fontWeight: "500", lineHeight: 18.85 }}
@@ -166,6 +171,8 @@ function CartOptionSheetBody(props: CartOptionBottomSheetProps & { productDetail
             </View>
           )}
         </View>
+        {/* 웹은 여백(padding) 변화를 시트 높이가 알아채지 못한다 — 상품 상세 옵션 시트와 같은 처리 */}
+        {Platform.OS === "web" && <View style={{ height: bodyGap + footerHeight }} />}
       </BottomSheetScrollView>
 
       <View

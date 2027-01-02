@@ -45,13 +45,13 @@ const CONTENT_MAX_LENGTH = 250;
 const PHOTO_MAX_COUNT = 3;
 const TYPE_SHEET_ID = "product-inquiry-type";
 
-const CONTENT_PLACEHOLDER =
-  "궁금한 점을 적어주세요. 사용하시는 피부 타입이나 상황을 함께 알려주시면 더 정확히 답변드릴 수 있어요.";
+const CONTENT_PLACEHOLDER = "문의할 내용을 입력해주세요";
 
+/** `**`로 감싼 곳은 굵게(600 · #3C3C3C) 그린다 — 시안 C7-1 */
 const NOTICES = [
-  "답변은 브랜드가 직접 등록하며, 등록되면 알림으로 알려드려요. 주문·배송·환불 문의는 마이 탭의 1:1 문의를 이용해 주세요.",
+  "답변은 **브랜드가 직접** 등록하며, 등록되면 알림으로 알려드려요. 주문·배송·환불 문의는 마이 탭의 **1:1 문의**를 이용해 주세요.",
   "연락처·주소 등 개인정보는 적지 말아 주세요. 공개 문의에 남긴 정보는 다른 이용자에게 보일 수 있습니다.",
-  "욕설·비방·광고·타인의 개인정보가 담긴 문의는 사전 통보 없이 삭제될 수 있으며, 반복될 경우 문의 작성이 제한될 수 있습니다.",
+  "욕설·비방·광고·타인의 개인정보가 담긴 문의는 **사전 통보 없이 삭제**될 수 있으며, 반복될 경우 문의 작성이 제한될 수 있습니다.",
 ];
 
 const INITIAL_FORM: ProductInquiryRequest = { type: "", content: "", secret: false };
@@ -206,7 +206,7 @@ export default function ProductInquiryView() {
             <FieldLabel label="문의 내용 (필수)" right={`${form.content.length}/${CONTENT_MAX_LENGTH}`} />
             <View
               className="rounded-base border-[1px] border-borderButton p-13"
-              style={{ marginTop: 9, minHeight: 140 }}
+              style={{ marginTop: 9, minHeight: 168 }}
             >
               <TextInput
                 value={form.content}
@@ -231,7 +231,7 @@ export default function ProductInquiryView() {
             **수정에서는 잠근다.** 서버가 수정 요청에서 이 값을 받지 않으므로, 만질 수 있게 두면
             체크를 바꾸고 저장해도 아무 일이 없는 조용한 실패가 된다.
           */}
-          <View className="px-14 pt-4">
+          <View className="px-14">
             <TouchableOpacity
               onPress={() => setForm(prev => ({ ...prev, secret: !prev.secret }))}
               disabled={isEdit}
@@ -259,7 +259,7 @@ export default function ProductInquiryView() {
             )}
           </View>
 
-          <View className="px-14 pb-4 pt-8">
+          <View className="px-14 pt-8">
             <FieldLabel label="사진 첨부" optional />
             <View style={{ marginTop: 10 }}>
               <ImageUploader
@@ -282,7 +282,19 @@ export default function ProductInquiryView() {
                   ·
                 </Typography>
                 <Typography style={{ fontSize: 11, lineHeight: 18.7 }} className="min-w-0 flex-1 text-gray45">
-                  {notice}
+                  {notice.split("**").map((part, ix) =>
+                    ix % 2 === 1 ? (
+                      <Typography
+                        key={part}
+                        style={{ fontSize: 11, fontWeight: "600", lineHeight: 18.7 }}
+                        className="text-ink76"
+                      >
+                        {part}
+                      </Typography>
+                    ) : (
+                      part
+                    )
+                  )}
                 </Typography>
               </View>
             ))}

@@ -60,7 +60,7 @@ export default function InquiryOrderCard(props: InquiryOrderCardProps) {
             lineHeight: isSmall ? 16.9 : 17.55,
             marginTop: isSmall ? 2 : 3,
           }}
-          className="text-ink76"
+          className={isSmall ? "text-ink76" : "text-ink80"}
           numberOfLines={1}
         >
           {productLabel}

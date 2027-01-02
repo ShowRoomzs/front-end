@@ -68,6 +68,8 @@ const NO_GROUP_BUY_MESSAGE =
 const BOTTOM_CTA_HEIGHT = 90;
 /** 정지 중 [구매하기] 위 안내 한 줄(18 + 아래 10) */
 const SUSPENDED_LINE_HEIGHT = 28;
+/** 마감 · 품절이면 버튼 위에 사유 한 줄(38)과 간격(9)이 더 붙는다 */
+const UNAVAILABLE_LINE_HEIGHT = 47;
 
 /** 상세정보 탭 요약 표에 보여줄 고시 항목 수 */
 const SPEC_ROW_COUNT = 5;
@@ -450,6 +452,9 @@ export default function ProductDetailView() {
       </TouchableOpacity>
     );
 
+  const suspendedLineHeight = suspension ? SUSPENDED_LINE_HEIGHT : 0;
+  const extraCtaHeight = isUnavailable ? UNAVAILABLE_LINE_HEIGHT : suspendedLineHeight;
+
   return (
     <View className="flex-1 bg-white">
       <ScreenHeader onPressBack={commonNavigation.goBack} renderRight={<HeaderActions />} />
@@ -473,7 +478,7 @@ export default function ProductDetailView() {
             stickyHeaderIndices={[6]}
             showsVerticalScrollIndicator={false}
             contentContainerStyle={{
-              paddingBottom: bottom + BOTTOM_CTA_HEIGHT + (suspension ? SUSPENDED_LINE_HEIGHT : 0),
+              paddingBottom: bottom + BOTTOM_CTA_HEIGHT + extraCtaHeight,
             }}
           >
             <ProductGallery

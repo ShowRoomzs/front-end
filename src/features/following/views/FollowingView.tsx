@@ -198,7 +198,10 @@ export default function FollowingView() {
           isEmpty ? null : (
             <ListHeaderBar
               countLabel={
-                isFirstLoading ? "팔로잉 쇼룸" : `팔로잉 쇼룸 ${pageInfo?.totalResults ?? content.length}`
+                isFirstLoading
+                  ? "팔로잉 쇼룸"
+                  : // 취소한 행은 새로고침까지 남지만 팔로우 수에서는 바로 뺀다
+                    `팔로잉 쇼룸 ${Math.max(0, (pageInfo?.totalResults ?? content.length) - unfollowedIds.size)}`
               }
               sortLabel={FOLLOWING_SHOWROOM_SORT_LABEL[sort]}
               onPressSort={openSortSheet}

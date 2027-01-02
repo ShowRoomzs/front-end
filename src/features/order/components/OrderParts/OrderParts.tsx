@@ -23,10 +23,12 @@ export function Band(props: { marginTop?: number }) {
 export function SectionTitle(props: {
   title: string;
   count?: string | number;
+  /** 제목 바로 옆 회색 한마디 — 12/400(「배송지 주문 시점 정보」) */
+  note?: string;
   right?: ReactNode;
   style?: StyleProp<ViewStyle>;
 }) {
-  const { title, count, right, style } = props;
+  const { title, count, note, right, style } = props;
 
   return (
     <View className="flex-row items-baseline px-14" style={[{ paddingTop: 18, gap: 6 }, style]}>
@@ -41,6 +43,11 @@ export function SectionTitle(props: {
           {count}
         </Typography>
       )}
+      {!!note && (
+        <Typography style={{ fontSize: 12, lineHeight: 12 }} className="text-gray45">
+          {note}
+        </Typography>
+      )}
       {!!right && (
         <>
           <View className="flex-1" />
@@ -52,13 +59,19 @@ export function SectionTitle(props: {
 }
 
 /** 상품 썸네일 — R4. 이미지가 없으면 밴드 색으로 자리만 둔다 */
-export function Thumb(props: { uri?: string | null; size?: number; dimmed?: boolean }) {
-  const { uri, size = 64, dimmed } = props;
+export function Thumb(props: {
+  uri?: string | null;
+  size?: number;
+  dimmed?: boolean;
+  /** 탈색 불투명도 — 목록의 끝난 행 .55 · 취소 화면의 고르지 않은 행 .45 */
+  dimOpacity?: number;
+}) {
+  const { uri, size = 64, dimmed, dimOpacity = 0.55 } = props;
 
   return (
     <View
       className="overflow-hidden bg-band"
-      style={{ width: size, height: size, borderRadius: 4, opacity: dimmed ? 0.55 : 1 }}
+      style={{ width: size, height: size, borderRadius: 4, opacity: dimmed ? dimOpacity : 1 }}
     >
       {!!uri && <Image source={{ uri }} style={{ width: size, height: size }} resizeMode="cover" />}
     </View>
@@ -78,12 +91,19 @@ export function ProductLine(props: {
   dimmed?: boolean;
   /** 금액 글자 — 탈색 행은 400으로 낮춘다 */
   priceWeight?: "400" | "700";
+  /**
+   * `cancel` 주문 취소(C10 1b · 1c) — 사진과 글 사이 10 · 고르지 않은 행 사진 .45 · 금액 #2E2E2E
+   * `stacked` 반품 · 교환 요청(C10-3) — 사이 10 · 금액이 옵션 아래에 쌓인다
+   */
+  layout?: "default" | "cancel" | "stacked";
 }) {
-  const { thumbnailUrl, brand, name, option, price, dimmed, priceWeight = "700" } = props;
+  const { thumbnailUrl, brand, name, option, price, dimmed, priceWeight = "700", layout = "default" } = props;
+  const isStacked = layout === "stacked";
+  const priceColor = layout === "cancel" ? "text-ink80" : "text-ink";
 
   return (
-    <View className="flex-row" style={{ gap: 12 }}>
-      <Thumb uri={thumbnailUrl} dimmed={dimmed} />
+    <View className="flex-row" style={{ gap: layout === "default" ? 12 : 10 }}>
+      <Thumb uri={thumbnailUrl} dimmed={dimmed} dimOpacity={layout === "cancel" ? 0.45 : undefined} />
       <View className="min-w-0 flex-1">
         {!!brand && (
           <Typography style={{ fontSize: 11.5, lineHeight: 15.5 }} className="text-gray45">
@@ -91,24 +111,32 @@ export function ProductLine(props: {
           </Typography>
         )}
         <Typography
-          style={{ fontSize: 13.5, lineHeight: 19.6, marginTop: 3 }}
+          style={{ fontSize: 13.5, lineHeight: isStacked ? 18.9 : 19.6, marginTop: 3 }}
           className={dimmed ? "text-gray62" : "text-ink80"}
           numberOfLines={1}
         >
           {name}
         </Typography>
-        <View className="flex-row items-baseline justify-between" style={{ marginTop: 6, gap: 10 }}>
+        <View
+          className={isStacked ? undefined : "flex-row items-baseline justify-between"}
+          style={isStacked ? { marginTop: 2, gap: 5 } : { marginTop: 6, gap: 10 }}
+        >
           <Typography
             style={{ fontSize: 12, lineHeight: 16.8 }}
-            className="min-w-0 flex-1 text-gray45"
+            className={isStacked ? "text-gray45" : "min-w-0 flex-1 text-gray45"}
             numberOfLines={1}
           >
             {option ?? ""}
           </Typography>
           {!!price && (
             <Typography
-              style={{ fontSize: 14, fontWeight: priceWeight, lineHeight: 14, letterSpacing: -0.2 }}
-              className={dimmed ? "text-gray62" : "text-ink"}
+              style={{
+                fontSize: 14,
+                fontWeight: priceWeight,
+                lineHeight: 14,
+                letterSpacing: isStacked ? 0 : -0.2,
+              }}
+              className={dimmed ? "text-gray62" : priceColor}
             >
               {price}
             </Typography>
@@ -228,7 +256,8 @@ export function AmountRow(props: {
   fontSize?: number;
   strike?: boolean;
   /**
-   * 라벨과 값을 같은 크기 · 줄높이 1.4로 — 취소 · 반품 · 교환의 금액 표(시안 C10 · C10-5).
+   * 라벨과 값을 같은 크기로 — 취소 · 반품 · 교환의 금액 표(시안 C10 · C10-5). 금액 줄은 줄높이 1.4,
+   * 12.5 보조 줄(배송비 · 환불 수단 · 결제 수단)은 1.5다.
    * 주문 상세 · 결제의 결제 정보는 값이 0.5 크고 1.5다(기본).
    */
   even?: boolean;
@@ -244,7 +273,7 @@ export function AmountRow(props: {
     even = false,
   } = props;
   const valueSize = even ? fontSize : fontSize + 0.5;
-  const ratio = even ? 1.4 : 1.5;
+  const ratio = even && fontSize > 13 ? 1.4 : 1.5;
 
   return (
     <View className="flex-row items-baseline justify-between" style={{ gap: 12 }}>
@@ -294,16 +323,18 @@ export function TotalRow(props: { label: string; value: string; valueColor?: str
 export function BulletNotes(props: {
   notes: Array<ReactNode>;
   fontSize?: number;
+  /** 반품 · 교환 요청(C10-3)만 「·」이다 */
+  marker?: "•" | "·";
   style?: StyleProp<ViewStyle>;
 }) {
-  const { notes, fontSize = 12, style } = props;
+  const { notes, fontSize = 12, marker = "•", style } = props;
 
   return (
     <View style={[{ gap: 7 }, style]}>
       {notes.map((note, ix) => (
         <View key={ix} className="flex-row" style={{ gap: 7 }}>
           <Typography style={{ fontSize, lineHeight: fontSize * 1.65 }} className="text-gray45">
-            •
+            {marker}
           </Typography>
           <Typography
             style={{ fontSize, lineHeight: fontSize * 1.65 }}
@@ -402,8 +433,10 @@ export function BottomCta(props: {
   onPress: () => void;
   top?: ReactNode;
   loading?: boolean;
+  /** 기본 15.5(DS `buttonPrimary`) — 반품 · 교환 화면(C10-3 · C10-5)은 시안이 15다 */
+  labelSize?: number;
 }) {
-  const { label, enabled, onPress, top, loading } = props;
+  const { label, enabled, onPress, top, loading, labelSize } = props;
   const { bottom } = useSafeAreaInsets();
   const toastAnchor = useToastAnchor();
 
@@ -421,7 +454,11 @@ export function BottomCta(props: {
         className={`h-52 flex-row items-center justify-center rounded-base ${enabled ? "bg-rose" : "bg-fill"}`}
         style={{ opacity: loading ? 0.75 : 1 }}
       >
-        <Typography variant="buttonPrimary" className={enabled ? "text-white" : "text-gray71"}>
+        <Typography
+          variant="buttonPrimary"
+          style={labelSize ? { fontSize: labelSize, lineHeight: labelSize } : undefined}
+          className={enabled ? "text-white" : "text-gray71"}
+        >
           {label}
         </Typography>
       </TouchableOpacity>
@@ -513,8 +550,14 @@ export function NoticeBox(props: {
 }
 
 /** 「유의해 주세요」 로즈 틴트 박스 — 반품·교환 방법 · 상세 */
-export function CautionBox(props: { title?: string; lines: Array<ReactNode>; style?: StyleProp<ViewStyle> }) {
-  const { title = "유의해 주세요", lines, style } = props;
+export function CautionBox(props: {
+  title?: string;
+  lines: Array<ReactNode>;
+  /** 반품 · 교환 요청(C10-3)만 「·」이다 */
+  marker?: "•" | "·";
+  style?: StyleProp<ViewStyle>;
+}) {
+  const { title = "유의해 주세요", lines, marker = "•", style } = props;
 
   return (
     <View className="mx-14 rounded-base bg-roseTint px-14 py-13" style={style}>
@@ -525,7 +568,7 @@ export function CautionBox(props: { title?: string; lines: Array<ReactNode>; sty
         {lines.map((line, ix) => (
           <View key={ix} className="flex-row" style={{ gap: 7 }}>
             <Typography style={{ fontSize: 12.5, lineHeight: 20.6 }} className="text-ink76">
-              •
+              {marker}
             </Typography>
             <Typography style={{ fontSize: 12.5, lineHeight: 20.6 }} className="min-w-0 flex-1 text-ink76">
               {line}

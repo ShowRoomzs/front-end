@@ -1,4 +1,4 @@
-import { TouchableOpacity, View } from "react-native";
+import { Platform, TouchableOpacity, View } from "react-native";
 
 import { BellIcon, CartIcon, SearchIcon } from "@/common/components/DsIcon/icons";
 import { CountBadge } from "@/common/components/IconBadge/IconBadge";
@@ -21,6 +21,8 @@ interface FeedHeaderProps {
 }
 
 const ICON_HIT_SLOP_PADDING = 9;
+/** 폰은 상태바가 위 여백이 된다. 웹은 상태바가 없어 검색창이 화면 끝에 붙으므로 아래 여백(12)과 같게 둔다 */
+const HEADER_PADDING_TOP = Platform.OS === "web" ? 12 : 2;
 
 export default function FeedHeader(props: FeedHeaderProps) {
   const { cartCount = 0, notificationCount = 0, onPressSearch, onPressNotification, onPressCart } = props;
@@ -28,8 +30,8 @@ export default function FeedHeader(props: FeedHeaderProps) {
   return (
     <>
       <View
-        className="flex-row items-center border-b-[0.5px] border-divider bg-white pb-12 pt-2"
-        style={{ gap: 12, paddingHorizontal: 16 }}
+        className="flex-row items-center border-b-[0.5px] border-divider bg-white pb-12"
+        style={{ gap: 12, paddingHorizontal: 16, paddingTop: HEADER_PADDING_TOP }}
       >
         <TouchableOpacity
           onPress={onPressSearch}

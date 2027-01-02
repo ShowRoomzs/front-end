@@ -31,8 +31,14 @@ import { FeedItem } from "@/features/post/types/post";
  * 카드 높이는 서버가 내려준 aspectRatio로 잡는다 — 게시물마다 비율이 달라 고정 높이로 만들면
  * 사진이 잘리거나 피드가 튄다.
  */
+type PostCardPlacement = "feed" | "showroom";
+
 interface PostCardProps {
   item: FeedItem;
+  /** 놓이는 자리 — 위아래 여백만 다르다(시안 C1 · C3 피드, C4 쇼룸) */
+  placement?: PostCardPlacement;
+  /** 회색 밴드나 목록 끝 바로 위의 카드 — 경계가 이미 있어 아래 선을 긋지 않는다 */
+  isLast?: boolean;
   hideRing?: boolean;
   hideFollowButton?: boolean;
   onPressPost: (postId: number) => void;
@@ -43,9 +49,24 @@ interface PostCardProps {
   onPressMore: (postId: number, showroomId: number) => void;
 }
 
+/** 카드 위아래 여백. 쇼룸의 공구는 바로 위 섹션 제목이 여백을 이미 준다 */
+function getVerticalPadding(placement: PostCardPlacement, isGroupBuy: boolean, isLast: boolean) {
+  const isShowroom = placement === "showroom";
+
+  if (isGroupBuy) {
+    return { paddingTop: isShowroom ? 0 : 12, paddingBottom: 14 };
+  }
+  if (isLast) {
+    return { paddingTop: isShowroom ? 14 : 12, paddingBottom: 18 };
+  }
+  return isShowroom ? { paddingTop: 14, paddingBottom: 16 } : { paddingTop: 12, paddingBottom: 14 };
+}
+
 function PostCard(props: PostCardProps) {
   const {
     item,
+    placement = "feed",
+    isLast = false,
     hideRing,
     hideFollowButton,
     onPressPost,
@@ -89,7 +110,10 @@ function PostCard(props: PostCardProps) {
   );
 
   return (
-    <View className="border-b-[0.5px] border-divider bg-white pb-14 pt-12">
+    <View
+      className={isLast ? "bg-white" : "border-b-[0.5px] border-divider bg-white"}
+      style={getVerticalPadding(placement, !!groupBuy, isLast)}
+    >
       <View style={dimmedStyle}>
         <PostCardHeader
           showroomId={post.showroomId}
@@ -139,6 +163,7 @@ function PostCard(props: PostCardProps) {
               <PostProductList
                 products={groupBuy.products}
                 isClosed={groupBuy.status === "CLOSED"}
+                placement={placement}
                 onPressProduct={onPressProduct}
               />
             </View>
@@ -165,7 +190,12 @@ function PostCard(props: PostCardProps) {
           {likeRow}
 
           {!!post.content && (
-            <PostCaption showroomName={post.showroomName} content={post.content} className="px-14 pt-9" />
+            <PostCaption
+              // 쇼룸 화면은 모든 글이 그 쇼룸의 글이라 이름을 다시 쓰지 않는다(시안 C4)
+              showroomName={placement === "showroom" ? undefined : post.showroomName}
+              content={post.content}
+              className="px-14 pt-9"
+            />
           )}
         </>
       )}

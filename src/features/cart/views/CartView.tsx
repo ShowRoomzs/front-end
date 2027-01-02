@@ -28,6 +28,7 @@ import { useGetCart } from "@/features/cart/hooks/useGetCart";
 import { useGetCartRecommendations } from "@/features/cart/hooks/useGetCartRecommendations";
 import { useUpdateCartMutation } from "@/features/cart/hooks/useUpdateCartMutation";
 import { CartItem } from "@/features/cart/types/cart";
+import { PRODUCT_OPTION_BOTTOM_SHEET_PROPS } from "@/features/product/constants/optionBottomSheet";
 
 /**
  * C8 장바구니.
@@ -222,6 +223,8 @@ export default function CartView() {
     ) : (
       <></>
     ),
+    // 시안 C8: 시트는 내용 높이만큼만 올라온다
+    sheetProps: PRODUCT_OPTION_BOTTOM_SHEET_PROPS,
   });
 
   const handlePressChangeOption = useCallback(
@@ -426,7 +429,7 @@ export default function CartView() {
 
       {!isLoading && !isEmpty && (
         <View
-          className="absolute bottom-0 left-0 right-0 border-t-[0.5px] border-divider bg-white px-14 pt-12"
+          className="absolute bottom-0 left-0 right-0 border-t-[0.5px] border-divider bg-white px-14 pt-14"
           style={{ paddingBottom: bottom + 26 }}
           onLayout={event => {
             setCtaHeight(event.nativeEvent.layout.height);
@@ -438,7 +441,7 @@ export default function CartView() {
             label="배송비"
             // 시안 C8: 낼 배송비가 없으면 0원이 아니라 「무료배송」
             value={deliveryFeeTotal === 0 ? "무료배송" : `${formatPrice(deliveryFeeTotal)}원`}
-            className="mt-5"
+            marginTop={5}
           />
           <View className="mt-11 flex-row items-baseline justify-between border-t-[0.5px] border-divider pt-11">
             <Typography style={{ fontSize: 13.5, fontWeight: "600", lineHeight: 13.5 }} className="text-ink">
@@ -472,9 +475,9 @@ export default function CartView() {
   );
 }
 
-function SummaryRow(props: { label: string; value: string; className?: string }) {
+function SummaryRow(props: { label: string; value: string; marginTop?: number }) {
   return (
-    <View className={`flex-row items-baseline justify-between ${props.className ?? ""}`}>
+    <View className="flex-row items-baseline justify-between" style={{ marginTop: props.marginTop ?? 0 }}>
       <Typography style={{ fontSize: 13, lineHeight: 19.5 }} className="text-gray45">
         {props.label}
       </Typography>

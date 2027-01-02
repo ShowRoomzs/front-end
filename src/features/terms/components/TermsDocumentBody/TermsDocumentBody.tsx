@@ -31,6 +31,8 @@ interface TermsDocumentBodyProps {
 
 /** 조 제목 — 「제1조 (목적)」처럼 시작하는 줄 */
 const ARTICLE_HEADING = /^제\s*\d+\s*조/;
+/** 번호 제목 — 「1. 수집하는 항목」. 바로 아래 줄도 번호로 시작하면 제목이 아니라 목록이다 */
+const NUMBERED_LINE = /^\d+\.\s/;
 
 /**
  * 블록의 첫 줄이 조 제목이면 떼어 낸다(시안 C18 — 조 제목 14.5/600 잉크 + 문단 13/1.85).
@@ -38,8 +40,10 @@ const ARTICLE_HEADING = /^제\s*\d+\s*조/;
  */
 function splitArticle(block: string): { heading: string | null; body: string } {
   const [firstLine, ...rest] = block.trim().split("\n");
+  const isNumberedHeading =
+    NUMBERED_LINE.test(firstLine.trim()) && rest.length > 0 && !NUMBERED_LINE.test(rest[0].trim());
 
-  if (ARTICLE_HEADING.test(firstLine.trim())) {
+  if (ARTICLE_HEADING.test(firstLine.trim()) || isNumberedHeading) {
     return { heading: firstLine.trim(), body: rest.join("\n").trim() };
   }
   return { heading: null, body: block.trim() };
@@ -112,7 +116,8 @@ export default function TermsDocumentBody(props: TermsDocumentBodyProps) {
       <View className="border-b-[0.5px] border-dividerProduct px-20 pb-14 pt-18">
         <Typography style={{ fontSize: 12, lineHeight: 19.2 }} className="text-gray45">
           {/* 서버 버전은 「v3.1」 꼴이다 — 앞에 「버전」을 붙이므로 v는 뗀다(시안 「버전 1.2」) */}
-          시행일 {document.effectiveDate} · 버전 {String(document.version).replace(/^v/i, "")}
+          시행일 {document.effectiveDate.replace(/-/g, ".")} · 버전{" "}
+          {String(document.version).replace(/^v/i, "")}
         </Typography>
       </View>
 

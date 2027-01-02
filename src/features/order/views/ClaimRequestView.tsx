@@ -613,6 +613,7 @@ export default function ClaimRequestView() {
                   </View>
                   <View className="min-w-0 flex-1">
                     <ProductLine
+                      layout="stacked"
                       thumbnailUrl={item.thumbnailUrl}
                       brand={form.brandName}
                       name={item.productName}
@@ -678,7 +679,7 @@ export default function ClaimRequestView() {
             <View className="px-14 pt-12">
               <FieldTitle
                 label="상세 내용 "
-                suffix={<Typography className="text-roseText">(필수)</Typography>}
+                suffix={<Typography className="font-semibold text-roseText">(필수)</Typography>}
                 right={
                   <Typography style={{ fontSize: 12, lineHeight: 12 }} className="text-gray45">
                     {detail.length}/{form.detailMaxLength}
@@ -741,6 +742,7 @@ export default function ClaimRequestView() {
           {/* 방법 — 직접 발송 하나 */}
           <SectionTitle title={`${kw} 방법`} style={{ paddingTop: 20 }} />
           <CautionBox
+            marker="·"
             style={{ marginTop: 12 }}
             lines={[
               "선택한 상품만 한 박스에 포장해 주세요. 다른 반품·교환 상품은 함께 넣지 마세요.",
@@ -902,6 +904,7 @@ export default function ClaimRequestView() {
               >
                 <BulletNotes
                   fontSize={11.5}
+                  marker="·"
                   style={{ gap: 6 }}
                   notes={[
                     ...returnFeeNotes(form),
@@ -945,6 +948,7 @@ export default function ClaimRequestView() {
               >
                 <BulletNotes
                   fontSize={11.5}
+                  marker="·"
                   style={{ gap: 6 }}
                   notes={[
                     exchangeFeeNote(form),
@@ -960,6 +964,7 @@ export default function ClaimRequestView() {
 
         <BottomCta
           label={ctaLabel}
+          labelSize={15}
           enabled={ready}
           loading={isSubmitting || claimPayment.isConfirming}
           onPress={handlePressCta}

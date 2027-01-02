@@ -298,22 +298,22 @@ export default function InquiryView() {
             )}
           </View>
 
-          <View className="px-14 pb-4 pt-16">
-            {/* 정지 소명은 주문과 무관해 관련 주문 칸을 두지 않는다(C20 1d) */}
-            {!sanctionAppeal && (
+          {/* 정지 소명은 주문과 무관해 관련 주문 칸을 여백까지 두지 않는다(C20 1d) */}
+          {!sanctionAppeal && (
+            <View className="px-14 pb-4 pt-16">
               <InquiryOrderField
                 selected={selectedOrder}
                 locked={!!linkedOrderId}
                 onChange={handleChangeOrder}
               />
-            )}
-          </View>
+            </View>
+          )}
 
           <View className="px-14 pb-4 pt-16">
             <FieldLabel label="문의 내용" right={`${form.content.length}/${CONTENT_MAX_LENGTH}`} />
             <View
               className="rounded-base border-[1px] border-borderButton p-13"
-              style={{ marginTop: 9, minHeight: 150 }}
+              style={{ marginTop: 9, minHeight: 178 }}
             >
               <TextInput
                 value={form.content}
@@ -331,6 +331,8 @@ export default function InquiryView() {
                 }}
               />
             </View>
+            {/* 시안의 메시지 줄 자리(위 8 · 높이 18) */}
+            <View style={{ height: 26 }} />
           </View>
 
           <View className="px-14 pb-4 pt-8">

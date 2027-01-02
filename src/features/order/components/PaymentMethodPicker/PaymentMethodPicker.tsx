@@ -1,4 +1,4 @@
-import { BottomSheetView } from "@gorhom/bottom-sheet";
+import { BottomSheetScrollView, BottomSheetView } from "@gorhom/bottom-sheet";
 import { ReactNode, useCallback, useMemo } from "react";
 import { TouchableOpacity, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -45,6 +45,9 @@ interface PaymentMethodPickerProps {
 
 const ROSE = "#F2456E";
 
+/** 카드사 시트(세로 목록)의 최대 높이 — 시안 C9 `max-height:560px` */
+const ISSUER_SHEET_MAX_HEIGHT = 560;
+
 export default function PaymentMethodPicker(props: PaymentMethodPickerProps) {
   const { sheetId, methods, value, onChange, issuerSheet = "list", easyPayLabelSize = 14 } = props;
   const { close } = useBottomSheetContext();
@@ -84,7 +87,12 @@ export default function PaymentMethodPicker(props: PaymentMethodPickerProps) {
         onPick={handlePickIssuer}
       />
     ),
-    sheetProps: { enableDynamicSizing: true, snapPoints: undefined },
+    sheetProps: {
+      enableDynamicSizing: true,
+      snapPoints: undefined,
+      // 시안 C9: 시트 전체 560까지만 — 넘치는 카드사는 시트 안에서 넘겨 본다
+      ...(issuerSheet === "list" ? { maxDynamicContentSize: ISSUER_SHEET_MAX_HEIGHT } : null),
+    },
   });
 
   return (
@@ -253,16 +261,21 @@ function IssuerSheet(props: {
   const { variant, issuers, selected, onPick } = props;
   const { bottom } = useSafeAreaInsets();
 
-  return (
-    <BottomSheetView style={{ paddingBottom: Math.max(bottom, variant === "grid" ? 24 : 20) }}>
+  const title = (
+    <View className="bg-white">
       <Typography
         style={{ fontSize: 15, fontWeight: "600", lineHeight: 21 }}
         className="px-20 pb-12 text-center text-ink"
       >
         카드사 선택
       </Typography>
+    </View>
+  );
 
-      {variant === "grid" ? (
+  if (variant === "grid") {
+    return (
+      <BottomSheetView style={{ paddingBottom: Math.max(bottom, 24) }}>
+        {title}
         <View className="flex-row flex-wrap px-20" style={{ gap: 7 }}>
           {issuers.map(issuer => {
             const isSelected = issuer === selected;
@@ -292,35 +305,45 @@ function IssuerSheet(props: {
             );
           })}
         </View>
-      ) : (
-        issuers.map((issuer, ix) => {
-          const isSelected = issuer === selected;
+      </BottomSheetView>
+    );
+  }
 
-          return (
-            <TouchableOpacity
-              key={issuer}
-              onPress={() => onPick(issuer)}
-              activeOpacity={0.55}
-              className="flex-row items-center justify-between px-20"
-              style={{
-                minHeight: 44,
-                paddingVertical: 13,
-                gap: 12,
-                backgroundColor: isSelected ? "#FEF4F6" : "#FFFFFF",
-                ...(ix > 0 ? { borderTopWidth: 0.5, borderTopColor: "#F0F0F0" } : null),
-              }}
+  return (
+    // 제목은 목록을 넘겨도 위에 남는다
+    <BottomSheetScrollView
+      stickyHeaderIndices={[0]}
+      showsVerticalScrollIndicator={false}
+      contentContainerStyle={{ paddingBottom: Math.max(bottom, 20) }}
+    >
+      {title}
+      {issuers.map((issuer, ix) => {
+        const isSelected = issuer === selected;
+
+        return (
+          <TouchableOpacity
+            key={issuer}
+            onPress={() => onPick(issuer)}
+            activeOpacity={0.55}
+            className="flex-row items-center justify-between px-20"
+            style={{
+              minHeight: 70,
+              paddingVertical: 13,
+              gap: 12,
+              backgroundColor: isSelected ? "#FEF4F6" : "#FFFFFF",
+              ...(ix > 0 ? { borderTopWidth: 0.5, borderTopColor: "#F0F0F0" } : null),
+            }}
+          >
+            <Typography
+              style={{ fontSize: 14.5, fontWeight: isSelected ? "600" : "400", lineHeight: 19.6 }}
+              className={isSelected ? "text-ink" : "text-ink76"}
             >
-              <Typography
-                style={{ fontSize: 14.5, fontWeight: isSelected ? "600" : "400", lineHeight: 19.6 }}
-                className={isSelected ? "text-ink" : "text-ink76"}
-              >
-                {`${CARD_ISSUER_LABEL[issuer]}카드`}
-              </Typography>
-              {isSelected && <CheckIcon size={18} />}
-            </TouchableOpacity>
-          );
-        })
-      )}
-    </BottomSheetView>
+              {`${CARD_ISSUER_LABEL[issuer]}카드`}
+            </Typography>
+            {isSelected && <CheckIcon size={18} />}
+          </TouchableOpacity>
+        );
+      })}
+    </BottomSheetScrollView>
   );
 }

@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   LayoutChangeEvent,
   NativeSyntheticEvent,
@@ -19,8 +19,9 @@ import Typography from "@/common/components/Typography/Typography";
  * 누가 한 말인지가 헤더에서 한참 떨어져 있기 때문이다. 공구 게시물은 바로 위에 제목이 있어
  * 이름을 한 번 더 쓸 이유가 없다.
  *
- * RN에는 CSS의 line-clamp + 말줄임 뒤 텍스트 삽입이 없어, 보이지 않는 사본으로 줄 수를 먼저 재고
- * 넘칠 때만 "더 보기"를 2번째 줄 글 바로 뒤에 겹쳐 놓는다(줄이 꽉 찼으면 오른쪽 끝). 펼친 글은 본문을 다시 누르면 2줄로 접힌다.
+ * 「더 보기」는 2번째 줄 글 **바로 뒤**에 글자로 이어 붙는다(시안 — 「...」은 쓰지 않는다). 겹쳐 놓으면 앞 글자를
+ * 반쯤 가리므로, 보이지 않는 사본으로 두 줄을 먼저 재서 「더 보기」가 들어갈 만큼 2번째 줄을 덜어 낸 글을 그린다.
+ * 펼친 글은 본문을 다시 누르면 2줄로 접힌다.
  */
 interface PostCaptionProps {
   /** 넘기면 본문 앞에 굵게 붙는다 — 일반 게시물 전용 */
@@ -35,114 +36,223 @@ interface PostCaptionProps {
 }
 
 const CLAMP_LINES = 2;
-/** 2번째 줄 글과 「... 더 보기」 사이 */
-const MORE_GAP = 4;
+const MORE_LABEL = "더\u00A0보기";
+/** 2번째 줄 글과 「더 보기」 사이 한 칸 + 줄 끝 여유 */
+const MORE_GAP = 6;
+
+const WEB_FONTS = ['13.5px "Pretendard-Regular"', '13.5px "Pretendard-SemiBold"'];
+
+/** 접었을 때 보이는 두 줄 — 줄바꿈이 다시 계산되지 않게 줄마다 나눠 갖는다 */
+interface ClampedLines {
+  /** 첫 줄 · 둘째 줄의 글(쇼룸명 포함). 둘째 줄은 「더 보기」 자리만큼 덜어 낸 것 */
+  first: string;
+  second: string;
+}
+
+/** 덜어 낸 자리가 낱말 가운데면 그 낱말째 뺀다 — 한 낱말뿐이면 글자에서 자른다 */
+function trimToWord(line: string, end: number) {
+  const cut = line.slice(0, end);
+
+  if (end >= line.length || /\s/.test(line[end])) {
+    return cut.trimEnd();
+  }
+  const wordStart = cut.search(/\s\S*$/);
+
+  return (wordStart > 0 ? cut.slice(0, wordStart) : cut).trimEnd();
+}
 
 export default function PostCaption(props: PostCaptionProps) {
   const { showroomName, content, color = "text-ink", lineHeight = 20.9, className, style } = props;
-  const [lineCount, setLineCount] = useState<number | null>(null);
-  /** 접었을 때 마지막 줄(2번째 줄)의 글자 폭 — 「더 보기」를 그 바로 뒤에 붙인다. 빈 줄이면 0 */
-  const [clampLineWidth, setClampLineWidth] = useState<number | null>(null);
-  const [containerWidth, setContainerWidth] = useState(0);
   const [moreWidth, setMoreWidth] = useState(0);
+  /** undefined 재기 전 · null 두 줄 안에 다 들어감 */
+  const [clamped, setClamped] = useState<ClampedLines | null | undefined>(undefined);
   const [isExpanded, setIsExpanded] = useState(false);
+  const containerWidthRef = useRef(0);
 
-  const handleMeasure = useCallback((e: NativeSyntheticEvent<TextLayoutEventData>) => {
-    const { lines } = e.nativeEvent;
-    const clampLine = lines[CLAMP_LINES - 1];
-    const width = clampLine?.text.trim() ? clampLine.width : 0;
+  const prefix = showroomName ? `${showroomName} ` : "";
+  const fullText = `${prefix}${content}`;
 
-    setLineCount(prev => (prev === null ? lines.length : prev));
-    setClampLineWidth(prev => (prev === null ? width : prev));
-  }, []);
+  /** 웹은 글꼴을 글자 묶음마다 늦게 받는다 — 대체 글꼴로 잰 줄은 글꼴이 바뀌면 어긋나므로 받은 뒤 다시 잰다 */
+  useEffect(() => {
+    if (Platform.OS !== "web" || WEB_FONTS.every(font => document.fonts.check(font, fullText + MORE_LABEL))) {
+      return;
+    }
+    let isAlive = true;
+
+    void Promise.all(WEB_FONTS.map(font => document.fonts.load(font, fullText + MORE_LABEL)))
+      .catch(() => undefined)
+      .then(() => {
+        if (isAlive) {
+          setMoreWidth(0);
+          setClamped(undefined);
+        }
+      });
+
+    return () => {
+      isAlive = false;
+    };
+  }, [fullText]);
+
+  const handleMeasure = useCallback(
+    (e: NativeSyntheticEvent<TextLayoutEventData>) => {
+      const { lines } = e.nativeEvent;
+
+      if (lines.length <= CLAMP_LINES) {
+        setClamped(null);
+        return;
+      }
+      const [firstLine, secondLine] = lines;
+      const second = secondLine.text.trimEnd();
+      const limit = containerWidthRef.current - moreWidth - MORE_GAP;
+      // 글자마다의 자리는 알 수 없어 줄 폭 비율로 자르고, 한글 · 영문 폭 차이만큼 한 글자 더 뺀다
+      const end =
+        secondLine.width <= limit
+          ? second.length
+          : Math.max(0, Math.floor((second.length * limit) / secondLine.width) - 1);
+
+      setClamped({ first: firstLine.text.trimEnd(), second: trimToWord(second, end) });
+    },
+    [moreWidth]
+  );
 
   /**
-   * 웹은 `onTextLayout`이 오지 않아(react-native-web 미지원) 「더 보기」가 영영 안 뜬다.
-   * 사본의 높이를 줄 높이로 나눠 줄 수를 잰다 — 줄 높이를 숫자로 고정해 두어 나눗셈이 정확하다.
-   * 2번째 줄 폭은 사본의 글자 상자(Range.getClientRects)를 줄별로 모아 그 줄의 오른쪽 끝으로 잰다.
+   * 웹은 `onTextLayout`이 오지 않아(react-native-web 미지원) 사본의 글자 상자(Range.getClientRects)로 잰다 —
+   * 글자마다 어느 줄의 어디까지인지 알 수 있어 「더 보기」 앞까지 정확히 자른다.
    */
   const handleMeasureLayout = useCallback(
     (e: LayoutChangeEvent) => {
-      const lines = Math.round(e.nativeEvent.layout.height / lineHeight);
-
-      setLineCount(prev => (prev === null ? lines : prev));
-
       const node = (e.nativeEvent as unknown as { target?: Node }).target;
 
+      if (Math.round(e.nativeEvent.layout.height / lineHeight) <= CLAMP_LINES) {
+        setClamped(null);
+        return;
+      }
       if (!(node instanceof HTMLElement)) {
         return;
       }
       const box = node.getBoundingClientRect();
+      const limit = box.width - moreWidth - MORE_GAP;
       const range = document.createRange();
+      const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+      const lines = ["", ""];
 
-      range.selectNodeContents(node);
-      let width = 0;
+      let end = 0;
+      let isDone = false;
 
-      for (const rect of Array.from(range.getClientRects())) {
-        const lineIndex = Math.floor((rect.top + rect.height / 2 - box.top) / lineHeight);
+      while (!isDone && walker.nextNode()) {
+        const text = walker.currentNode as Text;
 
-        if (lineIndex === CLAMP_LINES - 1 && rect.width > 0) {
-          width = Math.max(width, rect.right - box.left);
+        for (let index = 0; index < text.data.length; index += 1) {
+          const char = text.data[index];
+
+          range.setStart(text, index);
+          range.setEnd(text, index + 1);
+          const rect = range.getBoundingClientRect();
+          const lineIndex =
+            rect.width > 0 ? Math.floor((rect.top + rect.height / 2 - box.top) / lineHeight) : null;
+
+          if (lineIndex !== null && lineIndex >= CLAMP_LINES) {
+            isDone = true;
+            break;
+          }
+          // 줄바꿈 글자는 폭이 없다 — 둘째 줄에 아직 글이 없으면 첫 줄 몫이고, 둘째 줄의 끝이면 거기서 끝난다
+          if (char === "\n") {
+            if (lines[1] || lines[0].endsWith("\n")) {
+              isDone = true;
+              break;
+            }
+            lines[0] += char;
+            continue;
+          }
+          if ((lineIndex ?? (lines[1] ? 1 : 0)) === 0) {
+            lines[0] += char;
+          } else {
+            lines[1] += char;
+            end = rect.right - box.left <= limit ? lines[1].length : end;
+          }
         }
       }
       range.detach();
-      setClampLineWidth(prev => (prev === null ? width : prev));
+      setClamped({ first: lines[0].trimEnd(), second: trimToWord(lines[1], end) });
     },
-    [lineHeight]
+    [lineHeight, moreWidth]
   );
 
   /** 2줄을 넘는 글 — 이때만 눌러서 펼치고, 펼친 뒤 다시 누르면 접는다 */
-  const isOverflowing = lineCount !== null && lineCount > CLAMP_LINES;
+  const isOverflowing = !!clamped;
   const isTruncated = isOverflowing && !isExpanded;
-
-  /**
-   * 「더 보기」 자리 — 2번째 줄 글 바로 뒤. 짧은 줄 · 빈 줄 뒤에 빈 칸이 남지 않게 한다.
-   * 그 뒤에 들어갈 폭이 없으면(줄이 꽉 찼으면) 오른쪽 끝에 겹쳐 줄 끝을 가린다.
-   */
-  const fitsAfterText =
-    clampLineWidth !== null &&
-    moreWidth > 0 &&
-    containerWidth > 0 &&
-    clampLineWidth + MORE_GAP + moreWidth <= containerWidth;
-  const morePosition = fitsAfterText
-    ? { left: clampLineWidth, paddingLeft: clampLineWidth > 0 ? MORE_GAP : 0 }
-    : { right: 0, paddingLeft: 6 };
 
   const body = (
     <>
-      {!!showroomName && <Typography style={{ fontWeight: "600" }}>{`${showroomName} `}</Typography>}
+      {!!prefix && <Typography style={{ fontWeight: "600" }}>{prefix}</Typography>}
       <Typography>{content}</Typography>
     </>
   );
 
+  const renderClamped = ({ first, second }: ClampedLines) => {
+    // 쇼룸명이 길어 둘째 줄까지 이어져도 굵게 둘 만큼만 굵게 둔다
+    const boldFirst = prefix.slice(0, first.length);
+    const rest = fullText.slice(0, prefix.length).slice(first.length).trimStart();
+    const boldSecond = rest && second.startsWith(rest.trimEnd()) ? rest.trimEnd() : "";
+
+    return (
+      <>
+        {!!boldFirst && <Typography style={{ fontWeight: "600" }}>{boldFirst}</Typography>}
+        <Typography>{`${first.slice(boldFirst.length)}\n`}</Typography>
+        {!!boldSecond && <Typography style={{ fontWeight: "600" }}>{boldSecond}</Typography>}
+        <Typography>{second.slice(boldSecond.length)}</Typography>
+        <Typography className="text-gray55">{second ? `\u00A0${MORE_LABEL}` : MORE_LABEL}</Typography>
+      </>
+    );
+  };
+
   return (
     <View className={className} style={style}>
-      {/* 줄 수 측정용 사본 — 클램프 없이 그려야 실제 줄 수를 알 수 있다 */}
-      {lineCount === null && (
-        <Typography
-          variant="body"
-          // 웹은 절대 위치 사본이 내용 폭으로 줄어들어 줄바꿈이 달라지므로 좌우를 붙여 본문과 같은 폭으로 잰다
-          style={[
-            { lineHeight, position: "absolute", opacity: 0 },
-            Platform.OS === "web" && { left: 0, right: 0 },
-          ]}
-          onTextLayout={Platform.OS === "web" ? undefined : handleMeasure}
-          onLayout={Platform.OS === "web" ? handleMeasureLayout : undefined}
-          pointerEvents="none"
-        >
-          {body}
-        </Typography>
+      {clamped === undefined && (
+        <View className="absolute left-0 right-0 top-0" style={{ opacity: 0 }} pointerEvents="none">
+          <View className="flex-row">
+            <Typography
+              variant="body"
+              style={{ lineHeight }}
+              onLayout={e => setMoreWidth(e.nativeEvent.layout.width)}
+            >
+              {MORE_LABEL}
+            </Typography>
+          </View>
+        </View>
       )}
 
       <TouchableOpacity
         activeOpacity={isOverflowing ? 0.55 : 1}
         onPress={() => isOverflowing && setIsExpanded(prev => !prev)}
       >
-        <View onLayout={e => setContainerWidth(e.nativeEvent.layout.width)}>
+        <View
+          onLayout={e => {
+            const { width } = e.nativeEvent.layout;
+
+            // 폭이 바뀌면(웹 창 크기 · 화면 돌리기) 줄이 달라지므로 다시 잰다
+            if (containerWidthRef.current > 0 && Math.abs(containerWidthRef.current - width) >= 1) {
+              setClamped(undefined);
+            }
+            containerWidthRef.current = width;
+          }}
+        >
+          {/* 줄을 재는 사본 — 클램프 없이 그려야 실제 줄을 알 수 있다. 「더 보기」 폭을 안 다음에 잰다 */}
+          {clamped === undefined && moreWidth > 0 && (
+            <Typography
+              variant="body"
+              style={{ lineHeight, position: "absolute", left: 0, right: 0, opacity: 0 }}
+              onTextLayout={Platform.OS === "web" ? undefined : handleMeasure}
+              onLayout={Platform.OS === "web" ? handleMeasureLayout : undefined}
+              pointerEvents="none"
+            >
+              {body}
+            </Typography>
+          )}
+
           <Typography
             variant="body"
-            // 웹의 줄 수 제한(line-clamp)은 둘째 줄이 빈 줄 · 짧은 줄이면 그 줄 왼쪽에 「…」를 찍어, 오른쪽의
-            // 「... 더 보기」와 말줄임이 두 번 보인다. 웹은 높이만 두 줄로 자르고 말줄임은 「더 보기」에 맡긴다
+            // 웹의 줄 수 제한(line-clamp)은 둘째 줄이 빈 줄이면 그 줄에 「…」를 찍는다 — 높이만 두 줄로 자른다
             style={[
               { lineHeight },
               Platform.OS === "web" &&
@@ -151,21 +261,8 @@ export default function PostCaption(props: PostCaptionProps) {
             className={color}
             numberOfLines={isExpanded || Platform.OS === "web" ? undefined : CLAMP_LINES}
           >
-            {body}
+            {isTruncated && clamped ? renderClamped(clamped) : body}
           </Typography>
-
-          {isTruncated && (
-            <View className="absolute bottom-0 flex-row bg-white" style={morePosition}>
-              <Typography
-                variant="body"
-                style={{ lineHeight }}
-                className="text-gray55"
-                onLayout={e => setMoreWidth(e.nativeEvent.layout.width)}
-              >
-                ... 더 보기
-              </Typography>
-            </View>
-          )}
         </View>
       </TouchableOpacity>
     </View>

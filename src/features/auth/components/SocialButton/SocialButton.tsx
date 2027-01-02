@@ -1,5 +1,5 @@
 import { useCallback } from "react";
-import { TouchableOpacity } from "react-native";
+import { TouchableOpacity, View } from "react-native";
 
 import Icon from "@/common/components/Icon/Icon";
 import Typography from "@/common/components/Typography/Typography";
@@ -77,17 +77,34 @@ export default function SocialButton(props: SocialButtonProps) {
     }
   };
 
-  /** 마크마다 글자에 대한 시각적 무게가 달라 크기를 한 값으로 맞추지 않는다(시안 C0) */
+  /**
+   * 마크마다 글자에 대한 시각적 무게가 달라 크기를 한 값으로 맞추지 않는다(시안 C0).
+   *
+   * 시안의 마크는 17~19 칸 안에 여백을 두고 그려져 있는데 우리 파일은 여백 없이 꽉 찬 그림이라,
+   * 칸은 그대로 두고 그림만 시안에서 보이는 크기로 줄인다.
+   */
   const getIcon = () => {
     switch (socialType) {
       case "NAVER":
-        return <Icon icon={COMMON_ASSETS.naver} width={17} height={17} />;
+        return <Icon icon={COMMON_ASSETS.naver} width={10.5} height={10.5} />;
       case "KAKAO":
-        return <Icon icon={COMMON_ASSETS.kakao} width={19} height={19} />;
+        return <Icon icon={COMMON_ASSETS.kakao} width={13.5} height={13.5} />;
       case "GOOGLE":
-        return <Icon icon={COMMON_ASSETS.google} width={18} height={18} />;
+        return <Icon icon={COMMON_ASSETS.google} width={15} height={15} />;
       case "APPLE":
-        return <Icon icon={COMMON_ASSETS.apple} width={18} height={18} />;
+        return <Icon icon={COMMON_ASSETS.apple} width={11.4} height={13.7} />;
+    }
+  };
+
+  const getIconBoxSize = () => {
+    switch (socialType) {
+      case "NAVER":
+        return 17;
+      case "KAKAO":
+        return 19;
+      case "GOOGLE":
+      case "APPLE":
+        return 18;
     }
   };
 
@@ -125,7 +142,12 @@ export default function SocialButton(props: SocialButtonProps) {
       className={cn(getDefaultWrapperClassName(), getWrapperClassNameByVariant())}
       style={{ gap: 9 }}
     >
-      {getIcon()}
+      <View
+        className="items-center justify-center"
+        style={{ width: getIconBoxSize(), height: getIconBoxSize() }}
+      >
+        {getIcon()}
+      </View>
       <Typography style={{ fontSize: 15, fontWeight: "600", lineHeight: 15, color: getTextColor() }}>
         {getLabel()}
       </Typography>

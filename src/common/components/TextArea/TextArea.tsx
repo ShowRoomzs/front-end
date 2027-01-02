@@ -12,7 +12,7 @@ interface TextAreaProps extends Omit<TextInputProps, "className" | "multiline"> 
 }
 
 /**
- * 여러 줄 입력 — 시안 C18 신고 상세 사유 필드: 최소 높이 88 · 1px #E3E3E5 · R8 · 안쪽 12 · 13.5/1.65 ·
+ * 여러 줄 입력 — 시안 C18 신고 상세 사유 필드: 최소 높이 114(안쪽 88 + 여백 24 + 선 2) · 1px #E3E3E5 · R8 · 안쪽 12 · 13.5/1.65 ·
  * 플레이스홀더 #B5B5B5(입력 폼 공통 — 검색 필드만 #8E8E8E) · 글자 수 11.5 #737373.
  */
 export default function TextArea(props: TextAreaProps) {
@@ -41,7 +41,7 @@ export default function TextArea(props: TextAreaProps) {
     <View>
       <View
         className={cn("rounded-base border border-gray3 p-12", wrapperClassName)}
-        style={{ minHeight: 88 }}
+        style={{ minHeight: 114 }}
       >
         <TextInput
           multiline

@@ -41,7 +41,7 @@ export const TYPOGRAPHY_TOKENS = {
   tabLabel: { fontSize: 10, fontWeight: "500", lineHeight: 12 },
   tabLabelActive: { fontSize: 10, fontWeight: "600", lineHeight: 12 },
   /** 섹션 라벨 — 12 / 600 · #8E8E8E */
-  sectionLabel: { fontSize: 12, fontWeight: "600", lineHeight: 15.6 },
+  sectionLabel: { fontSize: 12, fontWeight: "600", lineHeight: 12 },
   /** 보조 줄 — 아이디(@handle) · 시트 옵션 설명 · 잠긴 행 라벨. 12.5 / #737373 */
   caption: { fontSize: 12.5, fontWeight: "400", lineHeight: 17.5 },
   /** 타임스탬프 — 12 / #8E8E8E */
@@ -49,7 +49,7 @@ export const TYPOGRAPHY_TOKENS = {
   /** 법정 고지 · 푸터 — 400 · 11 / 1.65 · #737373 (텍스트 최소 크기) */
   legal: { fontSize: 11, fontWeight: "400", lineHeight: 18.15 },
   /** 로그인 유도 블록 제목 — 19 / 700 */
-  promptTitle: { fontSize: 19, fontWeight: "700", lineHeight: 26.6 },
+  promptTitle: { fontSize: 19, fontWeight: "700", lineHeight: 26.6, letterSpacing: -0.4 },
   /** 로그인 유도 블록 설명 — 13 / 1.7 · #737373 */
   promptBody: { fontSize: 13, fontWeight: "400", lineHeight: 22.1 },
   /** 안내 배너 본문(행동 안내) — 12.5 / 1.55 · #3C3C3C */
@@ -59,9 +59,9 @@ export const TYPOGRAPHY_TOKENS = {
   /** 목록/시트 항목 라벨 — 15.5 */
   listItem: { fontSize: 15.5, fontWeight: "400", lineHeight: 20.15 },
   /** 메뉴 행 액션 항목 — 15 / 500 */
-  menuAction: { fontSize: 15, fontWeight: "500", lineHeight: 19.5 },
+  menuAction: { fontSize: 15, fontWeight: "500", lineHeight: 15 },
   /** 열람만 하는 도움말 행 — 14.5 / 400 회색 */
-  menuPassive: { fontSize: 14.5, fontWeight: "400", lineHeight: 18.85 },
+  menuPassive: { fontSize: 14.5, fontWeight: "400", lineHeight: 14.5 },
   /** 아코디언 질문 — 14.5 (펼침 600 / 접힘 400) */
   accordionQuestion: { fontSize: 14.5, fontWeight: "400", lineHeight: 21.75 },
   accordionQuestionOpen: { fontSize: 14.5, fontWeight: "600", lineHeight: 21.75 },

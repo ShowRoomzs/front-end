@@ -30,6 +30,10 @@ interface ProductInquiryItemProps {
   sellerName: string;
   isExpanded: boolean;
   onToggle: (inquiryId: number) => void;
+  /** 이름 옆 「판매자」 표시 — C7 문의 탭에만 있다(C7-2는 이름과 날짜만) */
+  showSellerTag?: boolean;
+  /** 위 구분선 — C7-2의 첫 항목은 바로 위 칩 줄의 선과 겹쳐 뺀다 */
+  showDivider?: boolean;
 }
 
 const SECRET_PLACEHOLDER = "비밀글입니다. 작성자와 판매자만 볼 수 있어요";
@@ -40,7 +44,7 @@ const EXPANDED_LINE_CLAMP = 8;
 const DATE_FORMAT = "YYYY.MM.DD";
 
 export default function ProductInquiryItem(props: ProductInquiryItemProps) {
-  const { inquiry, sellerName, isExpanded, onToggle } = props;
+  const { inquiry, sellerName, isExpanded, onToggle, showSellerTag = true, showDivider = true } = props;
 
   const isAnswered = inquiry.status === "ANSWERED";
   /** 남의 비밀글은 본문이 오지 않는다 */
@@ -50,7 +54,7 @@ export default function ProductInquiryItem(props: ProductInquiryItemProps) {
   const isOpen = isExpandable && isExpanded;
 
   return (
-    <View style={{ borderTopWidth: 0.5, borderTopColor: "#F0F0F0" }}>
+    <View style={{ borderTopWidth: showDivider ? 0.5 : 0, borderTopColor: "#F0F0F0" }}>
       <TouchableOpacity
         onPress={() => onToggle(inquiry.id)}
         disabled={!isExpandable}
@@ -120,9 +124,11 @@ export default function ProductInquiryItem(props: ProductInquiryItemProps) {
               >
                 {sellerName}
               </Typography>
-              <Typography style={{ fontSize: 11, lineHeight: 11 }} className="text-gray55">
-                판매자
-              </Typography>
+              {showSellerTag && (
+                <Typography style={{ fontSize: 11, lineHeight: 11 }} className="text-gray55">
+                  판매자
+                </Typography>
+              )}
 
               <View className="flex-1" />
 

@@ -63,7 +63,7 @@ export function TrackingHeadline(props: { date?: string; text: string; sub?: str
         style={{ fontSize: 19, fontWeight: "700", lineHeight: 26.6, letterSpacing: -0.5 }}
         className="text-ink"
       >
-        {!!date && <Typography className="text-rose">{date} </Typography>}
+        {!!date && <Typography className="font-bold text-rose">{date} </Typography>}
         {text}
       </Typography>
       {!!sub && (

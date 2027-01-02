@@ -38,6 +38,8 @@ const ALL = "ALL";
 
 /** 하단 고정 CTA — 위 여백 12 + 버튼 52 + 아래 여백 26 */
 const BOTTOM_CTA_HEIGHT = 90;
+/** 목록 끝과 하단 줄 사이(시안 C7-2) */
+const LIST_END_GAP = 20;
 
 export default function ProductInquiryListView() {
   const { params } = useRoute<RouteProp<CommonStackParamList, typeof COMMON_ROUTES.PRODUCT_INQUIRY_LIST>>();
@@ -102,7 +104,7 @@ export default function ProductInquiryListView() {
         {!isLoading && (
           <ScrollView
             showsVerticalScrollIndicator={false}
-            contentContainerStyle={{ flexGrow: 1, paddingBottom: bottom + BOTTOM_CTA_HEIGHT }}
+            contentContainerStyle={{ flexGrow: 1, paddingBottom: bottom + BOTTOM_CTA_HEIGHT + LIST_END_GAP }}
           >
             {visibleItems.length === 0 && (
               <EmptyState
@@ -116,13 +118,15 @@ export default function ProductInquiryListView() {
                 }
               />
             )}
-            {visibleItems.map(inquiry => (
+            {visibleItems.map((inquiry, ix) => (
               <ProductInquiryItem
                 key={inquiry.id}
                 inquiry={inquiry}
                 sellerName={sellerName}
                 isExpanded={expandedIds.includes(inquiry.id)}
                 onToggle={handleToggle}
+                showSellerTag={false}
+                showDivider={ix > 0}
               />
             ))}
           </ScrollView>

@@ -136,12 +136,9 @@ export default function OrderDetailView() {
             right={
               order.addressChangeable ? (
                 <UnderlineLink label="배송지 변경" onPress={handlePressChangeAddress} />
-              ) : (
-                <Typography style={{ fontSize: 12, lineHeight: 12 }} className="text-gray45">
-                  주문 시점 정보
-                </Typography>
-              )
+              ) : undefined
             }
+            note={order.addressChangeable ? undefined : "주문 시점 정보"}
           />
           <View className="px-14 pt-12">
             <Typography style={{ fontSize: 14.5, fontWeight: "600", lineHeight: 20.3 }} className="text-ink">

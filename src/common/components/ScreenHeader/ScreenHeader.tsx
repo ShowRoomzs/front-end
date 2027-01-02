@@ -47,12 +47,19 @@ export default function ScreenHeader(props: ScreenHeaderProps) {
               lineHeight: 16,
               letterSpacing: -0.3,
               textAlign: centerTitle ? "center" : "left",
+              // 오른쪽 아이콘이 있는 화면(C4 · C5 · C7)은 시안이 뒤로 버튼과 제목 사이를 6 띄운다
+              marginLeft: renderRight ? 6 : 0,
             }}
             className="min-w-0 flex-1 text-ink"
             numberOfLines={1}
           >
             {title ?? ""}
-            {count !== undefined && <Typography className="text-gray45">{` ${count}`}</Typography>}
+            {count !== undefined && (
+              <Typography
+                style={{ fontSize: 16, fontWeight: "600", lineHeight: 16, letterSpacing: -0.3 }}
+                className="text-gray45"
+              >{` ${count}`}</Typography>
+            )}
           </Typography>
 
           {renderRight}

@@ -20,6 +20,8 @@ interface AddressFormFieldProps {
   keyboardType?: KeyboardTypeOptions;
   maxLength?: number;
   marginTop?: number;
+  /** 비어 있는 읽기 전용 칸의 회색 배경 — 우편번호는 흰색 그대로 둔다(시안 C13-1) */
+  emptyTint?: boolean;
 }
 
 const AddressFormField = forwardRef<TextInput, AddressFormFieldProps>((props, ref) => {
@@ -33,9 +35,10 @@ const AddressFormField = forwardRef<TextInput, AddressFormFieldProps>((props, re
     keyboardType,
     maxLength,
     marginTop = 9,
+    emptyTint = true,
   } = props;
 
-  const isEmptyReadOnly = readOnly && !value;
+  const isEmptyReadOnly = readOnly && !value && emptyTint;
 
   return (
     <View>

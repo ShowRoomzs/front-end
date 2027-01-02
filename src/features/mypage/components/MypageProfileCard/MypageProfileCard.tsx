@@ -21,7 +21,7 @@ export default function MypageProfileCard(props: MypageProfileCardProps) {
     <TouchableOpacity
       onPress={onPressProfile}
       activeOpacity={0.55}
-      className="flex-row items-center bg-white px-14 py-20"
+      className="flex-row items-center bg-white px-14 py-15"
       style={{ gap: 14 }}
     >
       <Avatar imageUrl={user.profileImageUrl} size={50} />
@@ -43,7 +43,7 @@ export default function MypageProfileCard(props: MypageProfileCardProps) {
           )}
         </View>
         {/* 칩을 -4만큼 내미는 것은 칩 안쪽 여백(9) 때문에 글자가 닉네임보다 안으로 밀려 보이기 때문이다 */}
-        <View style={{ marginTop: 4, marginLeft: -4 }}>
+        <View style={{ marginTop: 2, marginBottom: 4, marginLeft: -4 }}>
           <RoleBadge roleType={user.roleType} />
         </View>
       </View>
